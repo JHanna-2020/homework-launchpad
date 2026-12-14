@@ -1,6 +1,7 @@
+import unicodedata
 from datetime import date, datetime
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 
 class Credentials(BaseModel):
@@ -110,10 +111,40 @@ class AssignmentOut(BaseModel):
     steps: list[StepOut] = []
 
 
-class Settings(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
+_KEEP_FORMAT = "\u200c\u200d\u200e\u200f"  # ZWNJ, ZWJ, LRM, RLM
+_INVISIBLE_FILLERS = "\u2800\u3164\u115f\u1160\uffa0\u180e\u034f\u17b4\u17b5"
 
-    daily_minutes: int = Field(ge=15, le=720)
+
+class Settings(BaseModel):
+    """What the settings screen shows. display_name is the name partners see."""
+
+    daily_minutes: int
+    display_name: str
+
+
+class SettingsUpdate(BaseModel):
+    """Send only what you want to change. An empty display_name goes back to the default."""
+
+    daily_minutes: int | None = Field(None, ge=15, le=720)
+    display_name: str | None = Field(None, max_length=200)
+
+    @field_validator("display_name")
+    @classmethod
+    def _clean_name(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        # Drop control characters and invisible fillers, but keep ZWNJ/ZWJ (U+200C/D): real names
+        # (Persian, Indic scripts) and emoji sequences need them. Collapse runs of spaces.
+        v = "".join(" " if unicodedata.category(ch) == "Cc" else ch for ch in v)  # tabs/newlines act as spaces
+        v = "".join(
+            ch for ch in v if (unicodedata.category(ch) != "Cf" or ch in _KEEP_FORMAT) and ch not in _INVISIBLE_FILLERS
+        )
+        v = " ".join(v.split())
+        if v and not any(ch.isalnum() for ch in v):
+            raise ValueError("Name needs at least one letter or number")
+        if len(v) > 24:
+            raise ValueError("Name can be at most 24 characters")
+        return v
 
 
 class InviteOut(BaseModel):

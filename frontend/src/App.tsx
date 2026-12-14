@@ -3,6 +3,7 @@ import {
   Assignment,
   Commitment,
   RealityReport,
+  Settings,
   Stats,
   createAssignment,
   getCommitment,
@@ -29,7 +30,7 @@ function Dashboard({ onLogout, panel, onClosePanel }: { onLogout: () => void; pa
   const [stats, setStats] = useState<Stats | null>(null);
   const [reality, setReality] = useState<RealityReport | null>(null);
   const [commitment, setCommitment] = useState<Commitment | null>(null);
-  const [dailyMinutes, setDailyMinutes] = useState<number | null>(null);
+  const [settings, setSettings] = useState<Settings | null>(null);
   const [error, setError] = useState("");
   const [title, setTitle] = useState("");
   const [course, setCourse] = useState("");
@@ -38,7 +39,7 @@ function Dashboard({ onLogout, panel, onClosePanel }: { onLogout: () => void; pa
 
   const reload = useCallback(async () => {
     try {
-      const [list, s, r, c, settings] = await Promise.all([
+      const [list, s, r, c, loadedSettings] = await Promise.all([
         listAssignments(),
         getStats(),
         getReality(),
@@ -49,7 +50,7 @@ function Dashboard({ onLogout, panel, onClosePanel }: { onLogout: () => void; pa
       setStats(s);
       setReality(r);
       setCommitment(c);
-      setDailyMinutes(settings.daily_minutes);
+      setSettings(loadedSettings);
     } catch (err) {
       setError((err as Error).message);
       if (!hasToken()) onLogout();
@@ -126,12 +127,13 @@ function Dashboard({ onLogout, panel, onClosePanel }: { onLogout: () => void; pa
 
   return (
     <>
-      {panel === "settings" && dailyMinutes !== null && (
+      {panel === "settings" && settings !== null && (
         <SettingsPanel
-          dailyMinutes={dailyMinutes}
-          onSaved={(minutes) => {
-            setDailyMinutes(minutes);
-            getReality().then(setReality).catch((e: Error) => setError(e.message));
+          settings={settings}
+          onSaved={(saved) => {
+            const budgetChanged = saved.daily_minutes !== settings.daily_minutes;
+            setSettings(saved);
+            if (budgetChanged) getReality().then(setReality).catch((e: Error) => setError(e.message));
           }}
           onClose={onClosePanel}
         />

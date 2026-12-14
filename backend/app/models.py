@@ -19,6 +19,8 @@ class User(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     # Minutes of homework you can realistically do per day; drives the reality check.
     daily_minutes: Mapped[int] = mapped_column(default=90, server_default="90")
+    # Name shown to accountability partners; falls back to the email prefix when empty.
+    display_name: Mapped[str | None] = mapped_column(String(24), nullable=True)
     # Shared on purpose with a friend so they can link up as accountability partners.
     # Browser UTC offset (minutes) last seen, so a partner's "today" is theirs, not the viewer's.
     tz_offset: Mapped[int] = mapped_column(default=0, server_default="0")

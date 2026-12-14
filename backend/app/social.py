@@ -19,7 +19,7 @@ from .planning import streak
 
 
 def display_name(user: User) -> str:
-    return user.email.split("@")[0]
+    return user.display_name or user.email.split("@")[0]
 
 
 def new_invite_code() -> str:
