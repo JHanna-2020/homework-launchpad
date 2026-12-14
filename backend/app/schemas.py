@@ -130,8 +130,10 @@ class SettingsUpdate(BaseModel):
         if v is None:
             return None
         # Drop control and invisible format characters (zero-width space etc.), collapse spaces.
-        v = "".join(ch for ch in v if unicodedata.category(ch) not in ("Cc", "Cf") and ch != "\u2800")
+        v = "".join(ch for ch in v if unicodedata.category(ch) not in ("Cc", "Cf") and ch not in "\u2800\u3164\u115f\u1160\uffa0")
         v = " ".join(v.split())
+        if v and not any(ch.isalnum() for ch in v):
+            raise ValueError("Name needs at least one letter or number")
         if len(v) > 24:
             raise ValueError("Name can be at most 24 characters")
         return v

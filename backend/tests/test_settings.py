@@ -63,3 +63,8 @@ def test_display_name_ignores_invisible_characters_and_measures_after_cleanup(cl
         assert client.put("/settings", json={"display_name": blank}, headers=headers).json()["display_name"] == default
     padded = "  " + "x" * 24 + "   "
     assert client.put("/settings", json={"display_name": padded}, headers=headers).json()["display_name"] == "x" * 24
+
+
+def test_display_name_needs_a_letter_or_number(client, headers):
+    assert client.put("/settings", json={"display_name": "!!!"}, headers=headers).status_code == 422
+    assert client.put("/settings", json={"display_name": "\u3164"}, headers=headers).status_code == 200
