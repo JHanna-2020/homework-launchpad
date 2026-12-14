@@ -169,3 +169,27 @@ def test_partner_list_survives_a_deleted_promised_step(client, headers):
     client.delete(f"/steps/{steps[0]['id']}", headers=h2)
     r = client.get("/partners", headers=headers)
     assert r.status_code == 200 and r.json()[0]["one_thing"] == "none"
+
+
+def test_removing_a_partner_rotates_my_invite_code(client, headers):
+    h2, partner = link(client, headers)
+    old = client.get("/invite", headers=headers).json()["code"]
+    assert client.delete(f"/partners/{partner['user_id']}", headers=headers).status_code == 204
+    assert client.get("/invite", headers=headers).json()["code"] != old
+    assert client.post("/partners", json={"code": old}, headers=h2).status_code == 404
+
+
+def test_omitting_tz_offset_does_not_reset_the_saved_one(client, headers):
+    from sqlalchemy import select
+
+    from app.db import SessionLocal
+    from app.models import User
+
+    def saved():
+        with SessionLocal() as db:
+            return db.scalar(select(User.tz_offset).where(User.email == "a@example.com"))
+
+    client.get("/stats?tz_offset=-360", headers=headers)
+    assert saved() == -360
+    client.get("/stats", headers=headers)  # no tz_offset: must not overwrite
+    assert saved() == -360
