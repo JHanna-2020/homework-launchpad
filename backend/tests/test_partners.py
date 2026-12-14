@@ -159,3 +159,13 @@ def test_partner_timezone_is_saved_from_commitment_and_reality_calls(client, hea
     client.get("/reality?tz_offset=-360", headers=h2)
     # Sam's "today" now follows his clock: a cheer lands on that day without error.
     assert client.post(f"/partners/{partner['user_id']}/cheer", headers=headers).status_code == 201
+
+
+def test_partner_list_survives_a_deleted_promised_step(client, headers):
+    h2, partner = link(client, headers)
+    aid = client.post("/assignments", json={"title": "Lab"}, headers=h2).json()["id"]
+    steps = client.post(f"/assignments/{aid}/breakdown", headers=h2).json()["steps"]
+    client.put("/commitment", json={"step_id": steps[0]["id"]}, headers=h2)
+    client.delete(f"/steps/{steps[0]['id']}", headers=h2)
+    r = client.get("/partners", headers=headers)
+    assert r.status_code == 200 and r.json()[0]["one_thing"] == "none"
