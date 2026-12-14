@@ -78,3 +78,7 @@ def test_zero_width_joiners_are_kept_but_other_invisibles_are_not(client, header
 
 def test_null_budget_is_rejected(client, headers):
     assert client.put("/settings", json={"daily_minutes": None}, headers=headers).status_code == 422
+
+
+def test_tabs_and_newlines_become_spaces(client, headers):
+    assert client.put("/settings", json={"display_name": "Alex\tR\nZ"}, headers=headers).json()["display_name"] == "Alex R Z"

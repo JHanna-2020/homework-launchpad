@@ -111,7 +111,7 @@ class AssignmentOut(BaseModel):
     steps: list[StepOut] = []
 
 
-_KEEP_FORMAT = "\u200c\u200d"
+_KEEP_FORMAT = "\u200c\u200d\u200e\u200f"  # ZWNJ, ZWJ, LRM, RLM
 _INVISIBLE_FILLERS = "\u2800\u3164\u115f\u1160\uffa0\u180e\u034f\u17b4\u17b5"
 
 
@@ -126,7 +126,7 @@ class SettingsUpdate(BaseModel):
     """Send only what you want to change. An empty display_name goes back to the default."""
 
     daily_minutes: int | None = Field(None, ge=15, le=720)
-    display_name: str | None = None
+    display_name: str | None = Field(None, max_length=200)
 
     @field_validator("display_name")
     @classmethod
@@ -135,12 +135,9 @@ class SettingsUpdate(BaseModel):
             return None
         # Drop control characters and invisible fillers, but keep ZWNJ/ZWJ (U+200C/D): real names
         # (Persian, Indic scripts) and emoji sequences need them. Collapse runs of spaces.
+        v = "".join(" " if unicodedata.category(ch) == "Cc" else ch for ch in v)  # tabs/newlines act as spaces
         v = "".join(
-            ch
-            for ch in v
-            if unicodedata.category(ch) != "Cc"
-            and (unicodedata.category(ch) != "Cf" or ch in _KEEP_FORMAT)
-            and ch not in _INVISIBLE_FILLERS
+            ch for ch in v if (unicodedata.category(ch) != "Cf" or ch in _KEEP_FORMAT) and ch not in _INVISIBLE_FILLERS
         )
         v = " ".join(v.split())
         if v and not any(ch.isalnum() for ch in v):
