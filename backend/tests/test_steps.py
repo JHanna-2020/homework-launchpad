@@ -1,0 +1,76 @@
+from datetime import datetime, timedelta, timezone
+
+
+def make(client, headers, title="Essay draft", due_in_days=6):
+    due = (datetime.now(timezone.utc) + timedelta(days=due_in_days)).isoformat()
+    return client.post("/assignments", json={"title": title, "due_at": due}, headers=headers).json()["id"]
+
+
+def test_breakdown_creates_planned_steps(client, headers):
+    aid = make(client, headers)
+    r = client.post(f"/assignments/{aid}/breakdown", headers=headers)
+    assert r.status_code == 200
+    steps = r.json()["steps"]
+    assert len(steps) >= 4
+    assert all(s["planned_for"] for s in steps)
+    assert [s["planned_for"] for s in steps] == sorted(s["planned_for"] for s in steps)
+
+
+def test_breakdown_twice_needs_replace(client, headers):
+    aid = make(client, headers)
+    client.post(f"/assignments/{aid}/breakdown", headers=headers)
+    assert client.post(f"/assignments/{aid}/breakdown", headers=headers).status_code == 409
+    assert client.post(f"/assignments/{aid}/breakdown?replace=true", headers=headers).status_code == 200
+
+
+def test_finishing_all_steps_completes_the_assignment(client, headers):
+    aid = make(client, headers, "Read chapter 9")
+    steps = client.post(f"/assignments/{aid}/breakdown", headers=headers).json()["steps"]
+    for s in steps:
+        out = client.patch(f"/steps/{s['id']}", json={"done": True}, headers=headers).json()
+    assert out["done"] is True
+    out = client.patch(f"/steps/{steps[0]['id']}", json={"done": False}, headers=headers).json()
+    assert out["done"] is False
+
+
+def test_add_and_delete_step(client, headers):
+    aid = make(client, headers)
+    out = client.post(f"/assignments/{aid}/steps", json={"text": "Email TA"}, headers=headers).json()
+    sid = out["steps"][0]["id"]
+    out = client.delete(f"/steps/{sid}", headers=headers).json()
+    assert out["steps"] == []
+
+
+def test_steps_are_private_to_their_owner(client, headers):
+    aid = make(client, headers)
+    sid = client.post(f"/assignments/{aid}/breakdown", headers=headers).json()["steps"][0]["id"]
+    other = client.post("/auth/register", json={"email": "b@example.com", "password": "password123"}).json()
+    h2 = {"Authorization": f"Bearer {other['access_token']}"}
+    assert client.patch(f"/steps/{sid}", json={"done": True}, headers=h2).status_code == 404
+    assert client.post(f"/assignments/{aid}/breakdown?replace=true", headers=h2).status_code == 404
+    assert client.post("/focus-sessions", json={"assignment_id": aid, "minutes": 10}, headers=h2).status_code == 404
+
+
+def test_focus_sessions_and_stats(client, headers):
+    assert client.get("/stats", headers=headers).json() == {"streak": 0, "today_minutes": 0, "total_minutes": 0, "steps_done": 0}
+    assert client.post("/focus-sessions", json={"minutes": 10}, headers=headers).status_code == 201
+    assert client.post("/focus-sessions", json={"minutes": 25}, headers=headers).status_code == 201
+    stats = client.get("/stats", headers=headers).json()
+    assert stats["streak"] == 1
+    assert stats["today_minutes"] == 35
+    assert client.post("/focus-sessions", json={"minutes": 0}, headers=headers).status_code == 422
+
+
+def test_completing_a_step_counts_toward_streak(client, headers):
+    aid = make(client, headers)
+    sid = client.post(f"/assignments/{aid}/breakdown", headers=headers).json()["steps"][0]["id"]
+    client.patch(f"/steps/{sid}", json={"done": True}, headers=headers)
+    stats = client.get("/stats", headers=headers).json()
+    assert stats["streak"] == 1 and stats["steps_done"] == 1
+
+
+def test_deleting_an_assignment_keeps_focus_history(client, headers):
+    aid = make(client, headers)
+    client.post("/focus-sessions", json={"assignment_id": aid, "minutes": 10}, headers=headers)
+    assert client.delete(f"/assignments/{aid}", headers=headers).status_code == 204
+    assert client.get("/stats", headers=headers).json()["total_minutes"] == 10
