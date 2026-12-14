@@ -76,7 +76,7 @@ export default function AssignmentCard({ a, reality, onChange, onRemoved, onStar
   const nextStep = a.steps.find((s) => !s.done);
 
   return (
-    <li className={`assignment ${a.done ? "done" : ""}`}>
+    <li className={`assignment ${a.done ? "done" : ""} v-${a.done ? "done" : (reality?.verdict ?? "none")}`}>
       <div className="head" onClick={() => setOpen(!open)}>
         <div className="grow">
           <strong>{a.title}</strong>

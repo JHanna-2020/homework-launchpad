@@ -51,7 +51,9 @@ export default function OneThing({ commitment, items, kept, made, onChange, onSt
     return (
       <section className="card one-thing">
         <h2>Your one thing today</h2>
-        <p className="thing">{commitment.text}</p>
+        <p className="thing">
+          <span className="mark">{commitment.text}</span>
+        </p>
         <p className="muted small-print">{commitment.assignment_title}</p>
         <div className="actions">
           <button onClick={() => onStart(commitment.text, commitment.assignment_id, commitment.step_id)}>Start 10 minutes</button>
