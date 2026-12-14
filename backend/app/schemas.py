@@ -114,3 +114,26 @@ class Settings(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     daily_minutes: int = Field(ge=15, le=720)
+
+
+class InviteOut(BaseModel):
+    code: str
+
+
+class PartnerAdd(BaseModel):
+    code: str = Field(min_length=4, max_length=32)
+
+
+class PartnerOut(BaseModel):
+    user_id: int
+    name: str
+    streak: int
+    today_minutes: int
+    steps_done: int
+    one_thing: str  # none | pending | kept
+    cheered_today: bool
+
+
+class CheersOut(BaseModel):
+    count_today: int
+    from_names: list[str]

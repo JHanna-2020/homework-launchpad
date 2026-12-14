@@ -11,8 +11,9 @@ from .auth import create_token, current_user, hash_password, verify_password
 from .breakdown import KINDS, break_down
 from .db import get_db
 from .frontend import mount_frontend
-from .models import Assignment, Commitment, FocusSession, Step, User
+from .models import Assignment, Cheer, Commitment, FocusSession, Partnership, Step, User
 from .planning import local_today, plan_dates, streak, to_local_date
+from . import social
 from .reality import assess, calibration_factor, estimate_for, remaining_minutes
 
 app = FastAPI(title="Homework Launchpad")
@@ -304,6 +305,95 @@ def put_commitment(
         c.step_id = step.id
     db.commit()
     return _commitment_out(c)
+
+
+# ---------- accountability partners ----------
+
+
+@app.get("/invite", response_model=schemas.InviteOut)
+def my_invite(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    return schemas.InviteOut(code=social.ensure_invite_code(db, user))
+
+
+@app.post("/partners", response_model=schemas.PartnerOut, status_code=status.HTTP_201_CREATED)
+def add_partner(
+    body: schemas.PartnerAdd,
+    tz_offset: int = TzOffset,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    """Link up using a friend's invite code. The friend shared it on purpose, so this links both ways."""
+    other = db.scalar(select(User).where(User.invite_code == body.code.strip().upper()))
+    if other is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No one has that invite code")
+    if other.id == user.id:
+        raise HTTPException(status.HTTP_409_CONFLICT, "That's your own code. Send it to a friend.")
+    if social.are_partners(db, user.id, other.id):
+        raise HTTPException(status.HTTP_409_CONFLICT, "You're already partners")
+    db.add_all([Partnership(user_id=user.id, partner_id=other.id), Partnership(user_id=other.id, partner_id=user.id)])
+    db.commit()
+    return _partner_out(db, user, other, local_today(tz_offset))
+
+
+def _partner_out(db: Session, me: User, other: User, today: date) -> schemas.PartnerOut:
+    streak_days, minutes, steps_done = social.activity(db, other.id, today)
+    cheered = db.scalar(select(Cheer.id).where(Cheer.from_id == me.id, Cheer.to_id == other.id, Cheer.day == today))
+    return schemas.PartnerOut(
+        user_id=other.id,
+        name=social.display_name(other),
+        streak=streak_days,
+        today_minutes=minutes,
+        steps_done=steps_done,
+        one_thing=social.one_thing_status(db, other.id, today),
+        cheered_today=cheered is not None,
+    )
+
+
+@app.get("/partners", response_model=list[schemas.PartnerOut])
+def list_partners(tz_offset: int = TzOffset, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    today = local_today(tz_offset)
+    others = db.scalars(select(User).join(Partnership, Partnership.partner_id == User.id).where(Partnership.user_id == user.id))
+    return [_partner_out(db, user, o, today) for o in others]
+
+
+@app.delete("/partners/{partner_id}", status_code=status.HTTP_204_NO_CONTENT)
+def remove_partner(partner_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    if not social.are_partners(db, user.id, partner_id):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not your partner")
+    for row in db.scalars(
+        select(Partnership).where(
+            ((Partnership.user_id == user.id) & (Partnership.partner_id == partner_id))
+            | ((Partnership.user_id == partner_id) & (Partnership.partner_id == user.id))
+        )
+    ):
+        db.delete(row)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@app.post("/partners/{partner_id}/cheer", status_code=status.HTTP_201_CREATED)
+def cheer_partner(
+    partner_id: int,
+    tz_offset: int = TzOffset,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    if not social.are_partners(db, user.id, partner_id):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not your partner")
+    today = local_today(tz_offset)
+    if db.scalar(select(Cheer.id).where(Cheer.from_id == user.id, Cheer.to_id == partner_id, Cheer.day == today)):
+        raise HTTPException(status.HTTP_409_CONFLICT, "You already cheered them today")
+    db.add(Cheer(from_id=user.id, to_id=partner_id, day=today))
+    db.commit()
+    return {"ok": True}
+
+
+@app.get("/cheers", response_model=schemas.CheersOut)
+def my_cheers(tz_offset: int = TzOffset, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    senders = list(
+        db.scalars(select(User).join(Cheer, Cheer.from_id == User.id).where(Cheer.to_id == user.id, Cheer.day == local_today(tz_offset)))
+    )
+    return schemas.CheersOut(count_today=len(senders), from_names=[social.display_name(u) for u in senders])
 
 
 @app.get("/settings", response_model=schemas.Settings)
