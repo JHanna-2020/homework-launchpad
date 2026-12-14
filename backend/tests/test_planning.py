@@ -63,6 +63,12 @@ def test_breakdown_detects_computer_engineering_coursework():
         "Midterm exam study": "exam",
         "English essay draft": "writing",
         "Read chapter 9": "reading",
+        "Discrete math pset 6 (propositional logic)": "problem_set",
+        "Final project": "project",
+        "Final paper": "writing",
+        "Chapter 5 reading quiz": "reading",
+        "Data structures midterm": "exam",
+        "Linux post-install lab": "coding",
         "Something unusual": "default",
     }
     for title, kind in cases.items():

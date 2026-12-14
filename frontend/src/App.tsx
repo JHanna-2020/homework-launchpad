@@ -69,6 +69,20 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
     }
   }
 
+  // The step planned earliest (overdue first) across open assignments, so "where do I start?" has an answer.
+  function startMostUrgent() {
+    const candidates = (items ?? [])
+      .filter((a) => !a.done)
+      .flatMap((a) => a.steps.filter((s) => !s.done && s.planned_for).map((s) => ({ a, s })))
+      .sort((x, y) => x.s.planned_for!.localeCompare(y.s.planned_for!));
+    const pick = candidates[0];
+    setTimer(
+      pick
+        ? { label: pick.s.text, assignmentId: pick.a.id, stepId: pick.s.id }
+        : { label: "Pick anything and just start", assignmentId: null, stepId: null },
+    );
+  }
+
   const open = (items ?? []).filter((a) => !a.done);
   const finished = (items ?? []).filter((a) => a.done);
 
@@ -116,7 +130,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
         <p className="calibration">Finish a few steps and log how long they took. The reality check learns your real pace.</p>
       )}
 
-      <button className="big" onClick={() => setTimer({ label: "Whatever's most overdue", assignmentId: null, stepId: null })}>
+      <button className="big" onClick={startMostUrgent}>
         I don't know where to start. Give me 10 minutes.
       </button>
 

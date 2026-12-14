@@ -29,6 +29,13 @@ def estimate_for(text: str) -> int:
     return 25
 
 
+def remaining_minutes(estimate: int, logged: int | None) -> int:
+    """Estimate left on an unfinished step, after subtracting time already logged on it."""
+    if not logged:
+        return estimate
+    return max(estimate - logged, 5)  # never claim a step is done until you tick it
+
+
 def calibration_factor(pairs: list[tuple[int, int]]) -> tuple[float, int]:
     """(factor, samples) from (estimate, actual) pairs. 1.0 until there is enough data."""
     usable = [(e, a) for e, a in pairs if e > 0 and a > 0]
