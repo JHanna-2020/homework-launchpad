@@ -3,7 +3,7 @@ import { dayDiff } from "../dates";
 
 type Props = {
   items: Assignment[];
-  onStart: (label: string, assignmentId: number) => void;
+  onStart: (label: string, assignmentId: number, stepId: number | null) => void;
 };
 
 /** Everything planned for today (or overdue), across all assignments. */
@@ -25,7 +25,7 @@ export default function TodayPlan({ items, onStart }: Props) {
               {s.text}
               <small className="muted"> · {a.title}</small>
             </span>
-            <button className="secondary" onClick={() => onStart(s.text, a.id)}>
+            <button className="secondary" onClick={() => onStart(s.text, a.id, s.id)}>
               Start
             </button>
           </li>

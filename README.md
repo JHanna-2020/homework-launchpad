@@ -1,12 +1,20 @@
 # Homework Launchpad
 
-A web app that helps students stop procrastinating: break each assignment into tiny first steps, schedule short work sessions backward from the due date, and stay accountable to a friend.
+A web app for students who put things off. Instead of a list of due dates, it turns each assignment into small steps, schedules them backward from the deadline, and tells you honestly whether you can still finish, based on how fast *you* actually work.
 
-**Stack:** FastAPI (Python) · React + TypeScript · PostgreSQL · Docker
+**Stack:** FastAPI (Python) · React + TypeScript · PostgreSQL · Alembic · Docker · GitHub Actions
 
-## Status
+![Dashboard](docs/screenshots/dashboard.png)
 
-Step 1 (foundation) is in place: accounts, login, and an assignments list. See [ROADMAP.md](ROADMAP.md) for what's next.
+## What makes it different
+
+- **Reality check.** Most trackers store a due date and stop there. Here every step has an estimate. When you finish a step you say how long it really took (or the focus timer records it). The ratio becomes your personal pace factor, and every open assignment gets a verdict: *On track*, *Tight*, *Won't fit*, or *Overdue*, plus the latest day you can comfortably start. It learns after three finished steps.
+
+  ![Reality check](docs/screenshots/reality-check.png)
+
+- **Small first steps.** Pick an assignment type (essay, lab, exam, reading, presentation...) and get a breakdown whose first step takes about two minutes. No API key and no cost, because it's rule-based.
+- **Backward planning.** Steps are spread from today so the last one lands the day before the due date. A "Today's plan" list collects what's due now across all classes.
+- **Just start.** A 10-minute timer tied to a step. Time worked is logged to the step and feeds your pace factor and your streak.
 
 ## Run it
 
@@ -20,9 +28,10 @@ docker compose up --build
 ### Without Docker
 
 ```bash
-# backend (uses SQLite by default)
+# backend (SQLite by default)
 cd backend && python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
+alembic upgrade head
 uvicorn app.main:app --reload
 
 # frontend
@@ -33,4 +42,18 @@ cd frontend && npm install && npm run dev
 
 ```bash
 cd backend && pytest
+cd frontend && npm run build   # type-checks
 ```
+
+CI runs both on every pull request.
+
+## How the reality check works
+
+`backend/app/reality.py`: personal factor = total actual minutes / total estimated minutes over finished steps (clamped to 0.5x-4x, needs 3+ samples). For each open assignment, remaining estimated minutes x factor is compared with the time available before the due date at a daily budget (90 min/day by default). That gives the verdict and a "start by" date. Every rule is covered by unit tests.
+
+## Notes on design choices
+
+- Generic "if-then" planning prompts aren't included: [one study of 177 undergraduates](https://pmc.ncbi.nlm.nih.gov/articles/PMC5608091) found that SMART goals and implementation intentions didn't significantly reduce academic procrastination. Starting small and being honest about time are the bets this app makes instead.
+- Streaks count a day if you either log focus time or finish a step, and an idle *today* doesn't break a streak that's still alive.
+
+See [ROADMAP.md](ROADMAP.md) for what's next and [DEPLOY.md](DEPLOY.md) for free hosting.

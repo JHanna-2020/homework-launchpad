@@ -1,24 +1,40 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
-import { Assignment, Stats, createAssignment, getStats, hasToken, listAssignments, logFocus, logout } from "./api";
+import {
+  Assignment,
+  RealityReport,
+  Stats,
+  createAssignment,
+  getReality,
+  getStats,
+  hasToken,
+  listAssignments,
+  logFocus,
+  logout,
+} from "./api";
 import AssignmentCard from "./components/AssignmentCard";
 import AuthForm from "./components/AuthForm";
 import FocusTimer from "./components/FocusTimer";
 import TodayPlan from "./components/TodayPlan";
 
+// How much homework time you can realistically give a day. Make this a setting later.
+const DAILY_MINUTES = 90;
+
 function Dashboard({ onLogout }: { onLogout: () => void }) {
   const [items, setItems] = useState<Assignment[] | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);
+  const [reality, setReality] = useState<RealityReport | null>(null);
   const [error, setError] = useState("");
   const [title, setTitle] = useState("");
   const [course, setCourse] = useState("");
   const [due, setDue] = useState("");
-  const [timer, setTimer] = useState<{ label: string; assignmentId: number | null } | null>(null);
+  const [timer, setTimer] = useState<{ label: string; assignmentId: number | null; stepId: number | null } | null>(null);
 
   const reload = useCallback(async () => {
     try {
-      const [list, s] = await Promise.all([listAssignments(), getStats()]);
+      const [list, s, r] = await Promise.all([listAssignments(), getStats(), getReality(DAILY_MINUTES)]);
       setItems(list);
       setStats(s);
+      setReality(r);
     } catch (err) {
       setError((err as Error).message);
       if (!hasToken()) onLogout();
@@ -31,7 +47,12 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
 
   const replace = (a: Assignment) => {
     setItems((cur) => cur && cur.map((x) => (x.id === a.id ? a : x)));
-    getStats().then(setStats).catch(() => {});
+    Promise.all([getStats(), getReality(DAILY_MINUTES)])
+      .then(([s, r]) => {
+        setStats(s);
+        setReality(r);
+      })
+      .catch(() => {});
   };
 
   async function add(e: FormEvent) {
@@ -55,10 +76,11 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
     <AssignmentCard
       key={a.id}
       a={a}
+      reality={reality?.assignments[String(a.id)]}
       onChange={replace}
       onRemoved={reload}
       onError={setError}
-      onStart={(label, assignmentId) => setTimer({ label, assignmentId })}
+      onStart={(label, assignmentId, stepId) => setTimer({ label, assignmentId, stepId })}
     />
   );
 
@@ -81,11 +103,24 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
         </div>
       )}
 
-      <button className="big" onClick={() => setTimer({ label: "Whatever's most overdue", assignmentId: null })}>
+      {stats && stats.calibration_samples >= 3 && (
+        <p className="calibration">
+          {stats.estimate_factor > 1.15
+            ? `Your steps take about ${stats.estimate_factor}x your estimates. The reality check already accounts for that.`
+            : stats.estimate_factor < 0.85
+              ? `You finish steps faster than you guess (${stats.estimate_factor}x). Nice.`
+              : "Your estimates are close to reality. Nice calibration."}
+        </p>
+      )}
+      {stats && stats.calibration_samples < 3 && (
+        <p className="calibration">Finish a few steps and log how long they took. The reality check learns your real pace.</p>
+      )}
+
+      <button className="big" onClick={() => setTimer({ label: "Whatever's most overdue", assignmentId: null, stepId: null })}>
         I don't know where to start. Give me 10 minutes.
       </button>
 
-      <TodayPlan items={items ?? []} onStart={(label, assignmentId) => setTimer({ label, assignmentId })} />
+      <TodayPlan items={items ?? []} onStart={(label, assignmentId, stepId) => setTimer({ label, assignmentId, stepId })} />
 
       <form className="card row" onSubmit={add}>
         <input placeholder="What's due?" value={title} onChange={(e) => setTitle(e.target.value)} required />
@@ -115,7 +150,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
       {timer && (
         <FocusTimer
           label={timer.label}
-          onLog={(m) => logFocus(m, timer.assignmentId).then(reload).catch((e: Error) => setError(e.message))}
+          onLog={(m) => logFocus(m, timer.assignmentId, timer.stepId).then(reload).catch((e: Error) => setError(e.message))}
           onClose={() => setTimer(null)}
         />
       )}

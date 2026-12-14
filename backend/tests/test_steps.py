@@ -52,7 +52,8 @@ def test_steps_are_private_to_their_owner(client, headers):
 
 
 def test_focus_sessions_and_stats(client, headers):
-    assert client.get("/stats", headers=headers).json() == {"streak": 0, "today_minutes": 0, "total_minutes": 0, "steps_done": 0}
+    empty = client.get("/stats", headers=headers).json()
+    assert (empty["streak"], empty["today_minutes"], empty["total_minutes"], empty["steps_done"]) == (0, 0, 0, 0)
     assert client.post("/focus-sessions", json={"minutes": 10}, headers=headers).status_code == 201
     assert client.post("/focus-sessions", json={"minutes": 25}, headers=headers).status_code == 201
     stats = client.get("/stats", headers=headers).json()

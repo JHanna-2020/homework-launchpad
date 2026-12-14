@@ -54,3 +54,17 @@ button.big { width: 100%; padding: 16px; font-size: 1.05rem; margin: 12px 0 0; }
 .clock { font-size: 3.5rem; font-variant-numeric: tabular-nums; font-weight: 700; color: var(--accent); }
 @media (max-width: 480px) { .stats b { font-size: 1.4rem; } }
 .more { margin: 0; font-size: .85rem; }
+.est { display: flex; align-items: center; gap: 2px; color: var(--muted); font-size: .8rem; }
+.est input { width: 54px; padding: 4px 6px; font-size: .85rem; }
+.steps li { flex-wrap: wrap; }
+.ask { flex-basis: 100%; display: flex; gap: 8px; align-items: center; background: var(--accent-soft); padding: 8px 10px; border-radius: 8px; font-size: .9rem; margin-left: 28px; }
+.ask input { width: 70px; padding: 4px 6px; }
+.ask button { padding: 4px 12px; }
+.reality { margin: 0; padding: 10px 12px; border-radius: 8px; font-size: .9rem; background: #eaf7ee; border-left: 4px solid var(--ok); }
+.reality.verdict-tight { background: #fff6e0; border-color: #e0a100; }
+.reality.verdict-unrealistic, .reality.verdict-overdue { background: #fdecea; border-color: var(--danger); }
+.reality.verdict-no_due_date { background: var(--accent-soft); border-color: var(--accent); }
+.pill.verdict-ok { background: #eaf7ee; color: var(--ok); }
+.pill.verdict-tight { background: #fff6e0; color: #9a6a00; }
+.pill.verdict-unrealistic, .pill.verdict-overdue { background: #fdecea; color: var(--danger); }
+.calibration { color: var(--muted); font-size: .9rem; margin: 4px 0 0; text-align: center; }

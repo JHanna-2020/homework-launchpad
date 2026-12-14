@@ -12,6 +12,7 @@ from .breakdown import break_down
 from .db import get_db
 from .models import Assignment, FocusSession, Step, User
 from .planning import local_today, plan_dates, streak, to_local_date
+from .reality import DEFAULT_DAILY_MINUTES, assess, calibration_factor, estimate_for
 
 app = FastAPI(title="Homework Launchpad")
 
@@ -133,7 +134,9 @@ def breakdown(
     if a.steps and not replace:
         raise HTTPException(status.HTTP_409_CONFLICT, "Assignment already has steps (use replace=true)")
     a.steps.clear()
-    a.steps.extend(Step(position=i, text=t) for i, t in enumerate(break_down(a.title, a.notes)))
+    a.steps.extend(
+        Step(position=i, text=t, estimate_minutes=estimate_for(t)) for i, t in enumerate(break_down(a.title, a.notes))
+    )
     _replan(a, tz_offset)
     db.commit()
     return a
@@ -161,7 +164,7 @@ def add_step(
     db: Session = Depends(get_db),
 ):
     a = _owned(db, user, assignment_id)
-    a.steps.append(Step(position=len(a.steps), text=body.text))
+    a.steps.append(Step(position=len(a.steps), text=body.text, estimate_minutes=estimate_for(body.text)))
     _replan(a, tz_offset)
     db.commit()
     return a
@@ -182,6 +185,10 @@ def update_step(
     if "done" in data:
         step.done = data["done"]
         step.completed_on = local_today(tz_offset) if step.done else None
+    if "estimate_minutes" in data:
+        step.estimate_minutes = data["estimate_minutes"]
+    if "actual_minutes" in data:
+        step.actual_minutes = data["actual_minutes"]
     a = step.assignment
     a.done = bool(a.steps) and all(s.done for s in a.steps)
     db.commit()
@@ -211,9 +218,43 @@ def log_focus(
 ):
     if body.assignment_id is not None:
         _owned(db, user, body.assignment_id)
+    if body.step_id is not None:
+        # Time spent in the focus timer counts toward the step's real duration.
+        step = _owned_step(db, user, body.step_id)
+        step.actual_minutes = (step.actual_minutes or 0) + body.minutes
     db.add(FocusSession(user_id=user.id, assignment_id=body.assignment_id, minutes=body.minutes, day=local_today(tz_offset)))
     db.commit()
     return {"ok": True}
+
+
+def _calibration(db: Session, user: User) -> tuple[float, int]:
+    rows = db.execute(
+        select(Step.estimate_minutes, Step.actual_minutes)
+        .join(Assignment)
+        .where(Assignment.user_id == user.id, Step.done.is_(True), Step.actual_minutes.is_not(None))
+    ).all()
+    return calibration_factor([(e, a) for e, a in rows])
+
+
+@app.get("/reality", response_model=schemas.RealityReport)
+def reality(
+    daily_minutes: int = Query(DEFAULT_DAILY_MINUTES, ge=15, le=720),
+    tz_offset: int = TzOffset,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    """Is each open assignment doable in the time you have, given how long *you* really take?"""
+    factor, samples = _calibration(db, user)
+    today = local_today(tz_offset)
+    out: dict[int, schemas.RealityOut] = {}
+    for a in db.scalars(select(Assignment).where(Assignment.user_id == user.id, Assignment.done.is_(False))):
+        if not a.steps:
+            continue
+        remaining = sum(s.estimate_minutes for s in a.steps if not s.done)
+        due = to_local_date(a.due_at, tz_offset) if a.due_at else None
+        r = assess(remaining, factor, today, due, daily_minutes)
+        out[a.id] = schemas.RealityOut(**r.__dict__)
+    return schemas.RealityReport(estimate_factor=factor, calibration_samples=samples, daily_minutes=daily_minutes, assignments=out)
 
 
 @app.get("/stats", response_model=schemas.Stats)
@@ -230,7 +271,10 @@ def stats(tz_offset: int = TzOffset, user: User = Depends(current_user), db: Ses
             func.coalesce(func.sum(FocusSession.minutes).filter(FocusSession.day == today), 0),
         ).where(FocusSession.user_id == user.id)
     ).one()
+    factor, samples = _calibration(db, user)
     return schemas.Stats(
+        estimate_factor=factor,
+        calibration_samples=samples,
         streak=streak(focus_days | step_days, today),
         today_minutes=today_total,
         total_minutes=total,

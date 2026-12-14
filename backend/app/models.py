@@ -49,6 +49,8 @@ class Step(Base):
     planned_for: Mapped[date | None] = mapped_column(Date, nullable=True)
     done: Mapped[bool] = mapped_column(default=False)
     completed_on: Mapped[date | None] = mapped_column(Date, nullable=True)
+    estimate_minutes: Mapped[int] = mapped_column(default=25, server_default="25")
+    actual_minutes: Mapped[int | None] = mapped_column(nullable=True)
 
     assignment: Mapped[Assignment] = relationship(back_populates="steps")
 

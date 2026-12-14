@@ -1,6 +1,14 @@
 const BASE = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 
-export type Step = { id: number; position: number; text: string; planned_for: string | null; done: boolean };
+export type Step = {
+  id: number;
+  position: number;
+  text: string;
+  planned_for: string | null;
+  done: boolean;
+  estimate_minutes: number;
+  actual_minutes: number | null;
+};
 
 export type Assignment = {
   id: number;
@@ -14,7 +22,29 @@ export type Assignment = {
 };
 
 export type NewAssignment = { title: string; course?: string; notes?: string; due_at?: string | null };
-export type Stats = { streak: number; today_minutes: number; total_minutes: number; steps_done: number };
+export type Stats = {
+  streak: number;
+  today_minutes: number;
+  total_minutes: number;
+  steps_done: number;
+  estimate_factor: number;
+  calibration_samples: number;
+};
+
+export type Reality = {
+  verdict: "ok" | "tight" | "unrealistic" | "overdue" | "no_due_date" | "done";
+  remaining_minutes: number;
+  adjusted_minutes: number;
+  days_left: number;
+  start_by: string | null;
+  message: string;
+};
+export type RealityReport = {
+  estimate_factor: number;
+  calibration_samples: number;
+  daily_minutes: number;
+  assignments: Record<string, Reality>;
+};
 
 let token: string | null = localStorage.getItem("token");
 
@@ -63,8 +93,14 @@ export const breakDown = (id: number, replace = false) =>
   request<Assignment>(`/assignments/${id}/breakdown?replace=${replace}`, send("POST"));
 export const replan = (id: number) => request<Assignment>(`/assignments/${id}/replan`, send("POST"));
 export const addStep = (id: number, text: string) => request<Assignment>(`/assignments/${id}/steps`, send("POST", { text }));
-export const setStepDone = (id: number, done: boolean) => request<Assignment>(`/steps/${id}`, send("PATCH", { done }));
+export const setStepDone = (id: number, done: boolean, actual_minutes?: number) =>
+  request<Assignment>(`/steps/${id}`, send("PATCH", { done, ...(actual_minutes ? { actual_minutes } : {}) }));
+export const setActual = (id: number, actual_minutes: number) =>
+  request<Assignment>(`/steps/${id}`, send("PATCH", { actual_minutes }));
+export const setEstimate = (id: number, estimate_minutes: number) =>
+  request<Assignment>(`/steps/${id}`, send("PATCH", { estimate_minutes }));
 export const removeStep = (id: number) => request<Assignment>(`/steps/${id}`, send("DELETE"));
-export const logFocus = (minutes: number, assignment_id: number | null) =>
-  request<{ ok: boolean }>("/focus-sessions", send("POST", { minutes, assignment_id }));
+export const logFocus = (minutes: number, assignment_id: number | null, step_id: number | null = null) =>
+  request<{ ok: boolean }>("/focus-sessions", send("POST", { minutes, assignment_id, step_id }));
+export const getReality = (dailyMinutes: number) => request<RealityReport>(`/reality?daily_minutes=${dailyMinutes}`);
 export const getStats = () => request<Stats>("/stats");
