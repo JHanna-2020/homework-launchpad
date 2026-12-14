@@ -439,16 +439,23 @@ def my_cheers(tz_offset: int = TzOffset, user: User = Depends(current_user), db:
     return schemas.CheersOut(count_today=len(senders), from_names=[social.display_name(u) for u in senders])
 
 
+def _settings_out(user: User) -> schemas.Settings:
+    return schemas.Settings(daily_minutes=user.daily_minutes, display_name=social.display_name(user))
+
+
 @app.get("/settings", response_model=schemas.Settings)
 def get_settings(user: User = Depends(current_user)):
-    return user
+    return _settings_out(user)
 
 
 @app.put("/settings", response_model=schemas.Settings)
-def put_settings(body: schemas.Settings, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    user.daily_minutes = body.daily_minutes
+def put_settings(body: schemas.SettingsUpdate, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    if body.daily_minutes is not None:
+        user.daily_minutes = body.daily_minutes
+    if body.display_name is not None:
+        user.display_name = " ".join(body.display_name.split()) or None
     db.commit()
-    return user
+    return _settings_out(user)
 
 
 @app.get("/reality", response_model=schemas.RealityReport)

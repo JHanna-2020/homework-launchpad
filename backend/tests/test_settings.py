@@ -2,8 +2,8 @@ from datetime import datetime, timedelta, timezone
 
 
 def test_default_and_update_settings(client, headers):
-    assert client.get("/settings", headers=headers).json() == {"daily_minutes": 90}
-    assert client.put("/settings", json={"daily_minutes": 45}, headers=headers).json() == {"daily_minutes": 45}
+    assert client.get("/settings", headers=headers).json()["daily_minutes"] == 90
+    assert client.put("/settings", json={"daily_minutes": 45}, headers=headers).json()["daily_minutes"] == 45
     assert client.get("/settings", headers=headers).json()["daily_minutes"] == 45
 
 
@@ -31,3 +31,27 @@ def test_reality_uses_saved_budget_and_allows_override(client, headers):
     assert tight["daily_minutes"] == 15
     assert tight["assignments"][str(aid)]["verdict"] == "unrealistic"
     assert client.get("/reality?daily_minutes=600", headers=headers).json()["daily_minutes"] == 600
+
+
+def test_display_name_defaults_to_email_prefix_and_can_be_set_and_cleared(client, headers):
+    default = client.get("/settings", headers=headers).json()["display_name"]
+    assert default and "@" not in default
+    r = client.put("/settings", json={"display_name": "  Alex   R  "}, headers=headers).json()
+    assert r["display_name"] == "Alex R" and r["daily_minutes"] == 90
+    # Changing only the budget leaves the name alone.
+    assert client.put("/settings", json={"daily_minutes": 60}, headers=headers).json()["display_name"] == "Alex R"
+    # Blank goes back to the default.
+    assert client.put("/settings", json={"display_name": "   "}, headers=headers).json()["display_name"] == default
+
+
+def test_display_name_validation(client, headers):
+    assert client.put("/settings", json={"display_name": "x" * 25}, headers=headers).status_code == 422
+
+
+def test_partner_sees_chosen_display_name(client, headers):
+    other = client.post("/auth/register", json={"email": "friend@example.com", "password": "password123"}).json()
+    h2 = {"Authorization": f"Bearer {other['access_token']}"}
+    client.put("/settings", json={"display_name": "Sam"}, headers=h2)
+    code = client.get("/invite", headers=h2).json()["code"]
+    assert client.post("/partners", json={"code": code}, headers=headers).status_code in (200, 201)
+    assert [p["name"] for p in client.get("/partners", headers=headers).json()] == ["Sam"]

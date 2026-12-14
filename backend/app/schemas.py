@@ -111,9 +111,17 @@ class AssignmentOut(BaseModel):
 
 
 class Settings(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
+    """What the settings screen shows. display_name is the name partners see."""
 
-    daily_minutes: int = Field(ge=15, le=720)
+    daily_minutes: int
+    display_name: str
+
+
+class SettingsUpdate(BaseModel):
+    """Send only what you want to change. An empty display_name goes back to the default."""
+
+    daily_minutes: int | None = Field(None, ge=15, le=720)
+    display_name: str | None = Field(None, max_length=24)
 
 
 class InviteOut(BaseModel):

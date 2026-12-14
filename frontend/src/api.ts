@@ -108,9 +108,9 @@ export const logFocus = (minutes: number, assignment_id: number | null, step_id:
 export const getReality = () => request<RealityReport>("/reality");
 export const getStats = () => request<Stats>("/stats");
 
-export const getSettings = () => request<{ daily_minutes: number }>("/settings");
-export const saveSettings = (daily_minutes: number) =>
-  request<{ daily_minutes: number }>("/settings", send("PUT", { daily_minutes }));
+export type Settings = { daily_minutes: number; display_name: string };
+export const getSettings = () => request<Settings>("/settings");
+export const saveSettings = (patch: Partial<Settings>) => request<Settings>("/settings", send("PUT", patch));
 
 export type Commitment = {
   day: string;
