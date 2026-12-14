@@ -9,7 +9,8 @@ import secrets
 import time
 from datetime import date, timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .commitments import is_kept
@@ -37,7 +38,25 @@ def assign_invite_code(db: Session, user: User) -> str:
 
 
 def ensure_invite_code(db: Session, user: User) -> str:
-    return user.invite_code or assign_invite_code(db, user)
+    """Return the user's code, creating one only if none exists.
+
+    The UPDATE only fires while the column is still NULL, so two simultaneous first calls can't
+    overwrite each other's code: the loser just re-reads the winner's.
+    """
+    if user.invite_code:
+        return user.invite_code
+    for _ in range(20):
+        code = new_invite_code()
+        try:
+            db.execute(update(User).where(User.id == user.id, User.invite_code.is_(None)).values(invite_code=code))
+            db.commit()
+        except IntegrityError:  # someone else holds that code: try another
+            db.rollback()
+            continue
+        db.refresh(user)
+        if user.invite_code:
+            return user.invite_code
+    raise RuntimeError("could not generate a unique invite code")
 
 
 class AttemptLimiter:
