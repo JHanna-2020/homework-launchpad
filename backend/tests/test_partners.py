@@ -139,3 +139,11 @@ def test_cheers_land_on_the_recipients_day(client, headers):
     client.post(f"/partners/{partner['user_id']}/cheer?tz_offset=-720", headers=headers)
     assert client.get("/cheers?tz_offset=840", headers=h2).json()["count_today"] == 1
     assert client.get("/partners?tz_offset=-720", headers=headers).json()[0]["cheered_today"] is True
+
+
+def test_removing_a_partner_clears_their_cheers(client, headers):
+    h2, partner = link(client, headers)
+    assert client.post(f"/partners/{partner['user_id']}/cheer", headers=headers).status_code == 201
+    assert client.get("/cheers", headers=h2).json()["count_today"] == 1
+    assert client.delete(f"/partners/{partner['user_id']}", headers=headers).status_code == 204
+    assert client.get("/cheers", headers=h2).json()["count_today"] == 0
