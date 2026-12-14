@@ -122,3 +122,21 @@ export type Commitment = {
 };
 export const getCommitment = () => request<Commitment | null>("/commitment");
 export const commitTo = (step_id: number) => request<Commitment>("/commitment", send("PUT", { step_id }));
+
+export type Partner = {
+  user_id: number;
+  name: string;
+  streak: number;
+  today_minutes: number;
+  steps_done: number;
+  one_thing: "none" | "pending" | "kept";
+  cheered_today: boolean;
+};
+export type Cheers = { count_today: number; from_names: string[] };
+
+export const getInvite = () => request<{ code: string }>("/invite");
+export const listPartners = () => request<Partner[]>("/partners");
+export const addPartner = (code: string) => request<Partner>("/partners", send("POST", { code }));
+export const removePartner = (id: number) => request<void>(`/partners/${id}`, send("DELETE"));
+export const cheerPartner = (id: number) => request<{ ok: boolean }>(`/partners/${id}/cheer`, send("POST"));
+export const getCheers = () => request<Cheers>("/cheers");

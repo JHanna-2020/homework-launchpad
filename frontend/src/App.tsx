@@ -17,11 +17,14 @@ import {
 import AssignmentCard from "./components/AssignmentCard";
 import AuthForm from "./components/AuthForm";
 import FocusTimer from "./components/FocusTimer";
+import FriendsPanel from "./components/FriendsPanel";
 import OneThing from "./components/OneThing";
 import SettingsPanel from "./components/SettingsPanel";
 import TodayPlan from "./components/TodayPlan";
 
-function Dashboard({ onLogout, showSettings, onCloseSettings }: { onLogout: () => void; showSettings: boolean; onCloseSettings: () => void }) {
+type Panel = "settings" | "friends" | null;
+
+function Dashboard({ onLogout, panel, onClosePanel }: { onLogout: () => void; panel: Panel; onClosePanel: () => void }) {
   const [items, setItems] = useState<Assignment[] | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);
   const [reality, setReality] = useState<RealityReport | null>(null);
@@ -114,16 +117,18 @@ function Dashboard({ onLogout, showSettings, onCloseSettings }: { onLogout: () =
 
   return (
     <>
-      {showSettings && dailyMinutes !== null && (
+      {panel === "settings" && dailyMinutes !== null && (
         <SettingsPanel
           dailyMinutes={dailyMinutes}
           onSaved={(minutes) => {
             setDailyMinutes(minutes);
             getReality().then(setReality).catch((e: Error) => setError(e.message));
           }}
-          onClose={onCloseSettings}
+          onClose={onClosePanel}
         />
       )}
+
+      {panel === "friends" && <FriendsPanel onClose={onClosePanel} />}
 
       {stats && (
         <div className="stats">
@@ -212,7 +217,7 @@ function Dashboard({ onLogout, showSettings, onCloseSettings }: { onLogout: () =
 
 export default function App() {
   const [authed, setAuthed] = useState(hasToken());
-  const [showSettings, setShowSettings] = useState(false);
+  const [panel, setPanel] = useState<Panel>(null);
   const handleLogout = useCallback(() => setAuthed(false), []);
 
   return (
@@ -221,14 +226,17 @@ export default function App() {
         <h1>Homework Launchpad</h1>
         {authed && (
           <div>
-            <button className="link" onClick={() => setShowSettings((v) => !v)}>
+            <button className="link" onClick={() => setPanel((p) => (p === "friends" ? null : "friends"))}>
+              Friends
+            </button>
+            <button className="link" onClick={() => setPanel((p) => (p === "settings" ? null : "settings"))}>
               Settings
             </button>
             <button
               className="link"
               onClick={() => {
                 logout();
-                setShowSettings(false);
+                setPanel(null);
                 setAuthed(false);
               }}
             >
@@ -237,7 +245,7 @@ export default function App() {
           </div>
         )}
       </header>
-      {authed ? <Dashboard onLogout={handleLogout} showSettings={showSettings} onCloseSettings={() => setShowSettings(false)} /> : <AuthForm onDone={() => setAuthed(true)} />}
+      {authed ? <Dashboard onLogout={handleLogout} panel={panel} onClosePanel={() => setPanel(null)} /> : <AuthForm onDone={() => setAuthed(true)} />}
     </main>
   );
 }
