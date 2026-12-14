@@ -33,13 +33,16 @@ def mount_frontend(app: FastAPI, directory: str | os.PathLike | None = None) -> 
 
     @app.exception_handler(StarletteHTTPException)
     async def spa_fallback(request: Request, exc: StarletteHTTPException):
-        wants_page = request.method == "GET" and "text/html" in request.headers.get("accept", "")
-        # A missing hashed asset must stay a real 404, or a broken script tag would "load" HTML.
-        if exc.status_code == 404 and wants_page and not request.url.path.startswith("/assets/"):
+        is_get = request.method == "GET"
+        wants_page = is_get and "text/html" in request.headers.get("accept", "")
+        if exc.status_code == 404 and is_get and not request.url.path.startswith("/assets/"):
+            # Real files from the build (manifest, icons) are served whatever the Accept header says.
             candidate = (root / request.url.path.lstrip("/")).resolve()
             if candidate.is_file() and root in candidate.parents:
                 return FileResponse(candidate)
-            return FileResponse(index)
+            # A missing hashed asset must stay a real 404, or a broken script tag would "load" HTML.
+            if wants_page:
+                return FileResponse(index)
         return await http_exception_handler(request, exc)
 
     return True
