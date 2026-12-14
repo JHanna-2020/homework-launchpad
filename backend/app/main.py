@@ -16,15 +16,16 @@ from .breakdown import KINDS, break_down
 from .db import get_db
 from .frontend import mount_frontend
 from .commitments import is_kept, tally
-from .models import Assignment, Cheer, Commitment, FocusSession, Partnership, Step, User
+from .models import Assignment, Cheer, Commitment, FocusSession, Partnership, Step, StuckEvent, User
 from .planning import local_today, plan_dates, streak, to_local_date
 from . import social
 from .review import week_summary
 from .reality import assess, calibration_factor, estimate_for, remaining_minutes
+from .stuck import rescue, summarize
 
 app = FastAPI(title="Homework Launchpad")
 
-origins = os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",")
+origins = [o.strip() for o in os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",") if o.strip()]
 app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["*"], allow_headers=["*"])
 
 # The browser sends its UTC offset in minutes (positive = ahead of UTC) so "today",
@@ -65,7 +66,11 @@ def register(body: schemas.Credentials, db: Session = Depends(get_db)):
         raise HTTPException(status.HTTP_409_CONFLICT, "Email already registered")
     user = User(email=email, password_hash=hash_password(body.password))
     db.add(user)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:  # a concurrent signup won the race
+        db.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, "Email already registered")
     return schemas.Token(access_token=create_token(user.id))
 
 
@@ -78,6 +83,11 @@ def login(body: schemas.Credentials, db: Session = Depends(get_db)):
 
 
 # ---------- assignments ----------
+
+
+def _aware(dt: datetime) -> datetime:
+    """SQLite hands back naive datetimes; everything is stored as UTC."""
+    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
 
 
 def _owned(db: Session, user: User, assignment_id: int) -> Assignment:
@@ -120,7 +130,10 @@ def update_assignment(
     db: Session = Depends(get_db),
 ):
     a = _owned(db, user, assignment_id)
-    for key, value in body.model_dump(exclude_unset=True).items():
+    changes = body.model_dump(exclude_unset=True)
+    if any(changes.get(k, "") is None for k in ("title", "course", "notes", "done")):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "title, course, notes and done cannot be null")
+    for key, value in changes.items():
         setattr(a, key, value)
     db.commit()
     return a
@@ -130,6 +143,7 @@ def update_assignment(
 def delete_assignment(assignment_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     a = _owned(db, user, assignment_id)
     db.query(FocusSession).filter(FocusSession.assignment_id == a.id).update({"assignment_id": None})
+    db.query(StuckEvent).filter(StuckEvent.assignment_id == a.id).update({"assignment_id": None})
     db.delete(a)
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
@@ -228,8 +242,11 @@ def update_step(
     if "text" in data:
         step.text = data["text"]
     if "done" in data:
+        if data["done"] and not step.done:
+            step.completed_on = local_today(tz_offset)
+        elif not data["done"]:
+            step.completed_on = None
         step.done = data["done"]
-        step.completed_on = local_today(tz_offset) if step.done else None
     if "estimate_minutes" in data:
         step.estimate_minutes = data["estimate_minutes"]
     if "actual_minutes" in data:
@@ -259,6 +276,43 @@ def delete_step(
     return a
 
 
+# ---------- stuck rescue ----------
+
+
+@app.post("/steps/{step_id}/stuck", response_model=schemas.StuckResult)
+def stuck(
+    step_id: int,
+    body: schemas.StuckCreate,
+    tz_offset: int = TzOffset,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    """"I can't start this." Log why, then swap in a fix that matches the reason."""
+    step = _owned_step(db, user, step_id)
+    if step.done:
+        raise HTTPException(status.HTTP_409_CONFLICT, "That step is already done")
+    a = step.assignment
+    fix = rescue(body.reason, step.text, max(1, step.estimate_minutes or 15))
+    new = [Step(text=t, estimate_minutes=m) for t, m in fix.new_steps]
+    steps = list(a.steps)
+    at = steps.index(step)
+    steps[at : at + (1 if fix.replace_original else 0)] = new  # replace the step, or slot in before it
+    a.steps[:] = steps
+    for i, st in enumerate(a.steps):
+        st.position = i
+    _sync_done(a)
+    _replan(a, tz_offset)
+    db.add(StuckEvent(user_id=user.id, assignment_id=a.id, reason=body.reason))
+    db.commit()
+    return schemas.StuckResult(message=fix.message, assignment=a)
+
+
+@app.get("/stuck/insights", response_model=schemas.StuckInsights)
+def stuck_insights(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    reasons = list(db.scalars(select(StuckEvent.reason).where(StuckEvent.user_id == user.id)))
+    return summarize(reasons).__dict__
+
+
 # ---------- focus sessions and streak ----------
 
 
@@ -275,6 +329,8 @@ def log_focus(
     if body.step_id is not None:
         # Time spent in the focus timer counts toward the step's real duration.
         step = _owned_step(db, user, body.step_id)
+        if body.assignment_id is not None and step.assignment_id != body.assignment_id:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Step does not belong to that assignment")
         step.actual_minutes = (step.actual_minutes or 0) + body.minutes
     db.add(FocusSession(user_id=user.id, assignment_id=body.assignment_id, minutes=body.minutes, day=local_today(tz_offset)))
     db.commit()
@@ -522,7 +578,8 @@ def reality(
             continue
         remaining = sum(remaining_minutes(s.estimate_minutes, s.actual_minutes) for s in a.steps if not s.done)
         due = to_local_date(a.due_at, tz_offset) if a.due_at else None
-        r = assess(remaining, factor, today, due, daily_minutes)
+        passed = a.due_at is not None and _aware(a.due_at) < datetime.now(timezone.utc)
+        r = assess(remaining, factor, today, due, daily_minutes, passed)
         out[a.id] = schemas.RealityOut(**r.__dict__)
     return schemas.RealityReport(estimate_factor=factor, calibration_samples=samples, daily_minutes=daily_minutes, assignments=out)
 

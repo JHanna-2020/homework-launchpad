@@ -18,6 +18,7 @@ About 4 hours a week. Check items off as they ship.
 - [x] 10-minute "just start" timer
 - [x] Streak (focus sessions or finished steps count)
 - [x] **Reality check**: per-step estimates vs. real time, personal pace factor, "will this fit?" verdict
+- [x] **Stuck rescue**: "Stuck?" button with reason-specific fixes and a what-blocks-me summary
 - [x] Settings: daily homework budget (saved per user, drives the reality check)
 - [x] Daily commitment: pick "your one thing today", track promises kept
 - [ ] Use it for your own spring classes

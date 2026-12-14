@@ -1,7 +1,8 @@
 import unicodedata
-from datetime import date, datetime
+from datetime import date, datetime, timezone
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints, field_validator
 
 
 class Credentials(BaseModel):
@@ -15,14 +16,14 @@ class Token(BaseModel):
 
 
 class AssignmentCreate(BaseModel):
-    title: str = Field(min_length=1, max_length=200)
+    title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
     course: str = Field(default="", max_length=100)
     notes: str = ""
     due_at: datetime | None = None
 
 
 class AssignmentUpdate(BaseModel):
-    title: str | None = Field(default=None, min_length=1, max_length=200)
+    title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)] | None = None
     course: str | None = Field(default=None, max_length=100)
     notes: str | None = None
     due_at: datetime | None = None
@@ -131,6 +132,28 @@ class AssignmentOut(BaseModel):
     done: bool
     created_at: datetime
     steps: list[StepOut] = []
+
+    @field_validator("due_at", "created_at")
+    @classmethod
+    def _utc(cls, v: datetime | None) -> datetime | None:
+        """SQLite drops tzinfo; everything is stored as UTC, so say so (else browsers read it as local time)."""
+        return v.replace(tzinfo=timezone.utc) if v is not None and v.tzinfo is None else v
+
+
+class StuckCreate(BaseModel):
+    reason: Literal["too_big", "unclear", "dreading", "tired", "distracted"]
+
+
+class StuckResult(BaseModel):
+    message: str
+    assignment: AssignmentOut
+
+
+class StuckInsights(BaseModel):
+    total: int
+    by_reason: dict[str, int]
+    top_reason: str | None
+    tip: str
 
 
 _KEEP_FORMAT = "\u200c\u200d\u200e\u200f"  # ZWNJ, ZWJ, LRM, RLM

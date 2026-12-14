@@ -16,8 +16,9 @@ services:
     build: ./backend
     environment:
       DATABASE_URL: postgresql+psycopg://launchpad:launchpad@db:5432/launchpad
-      SECRET_KEY: dev-only-change-me
+      SECRET_KEY: ${SECRET_KEY:-local-compose-only-key-change-me}
       CORS_ORIGINS: http://localhost:5173
+      UVICORN_ARGS: --reload
     ports: ["8000:8000"]
     volumes: [./backend:/code]
     depends_on:

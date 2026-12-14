@@ -97,3 +97,15 @@ def test_logged_time_reduces_remaining_but_never_to_zero():
     assert remaining_minutes(45, None) == 45
     assert remaining_minutes(45, 30) == 15
     assert remaining_minutes(45, 60) == 5
+
+
+def test_due_time_already_past_today_is_overdue():
+    assert assess(30, 1.0, TODAY, TODAY, 90, due_passed=True).verdict == "overdue"
+    assert assess(30, 1.0, TODAY, TODAY, 90, due_passed=False).verdict != "overdue"
+
+
+def test_reality_api_marks_an_hour_ago_as_overdue(client, headers):
+    due = (datetime.now(timezone.utc) - timedelta(hours=1)).isoformat()
+    aid = client.post("/assignments", json={"title": "Essay draft", "due_at": due}, headers=headers).json()["id"]
+    client.post(f"/assignments/{aid}/breakdown", headers=headers)
+    assert client.get("/reality", headers=headers).json()["assignments"][str(aid)]["verdict"] == "overdue"

@@ -1,5 +1,5 @@
 import { FormEvent, useState } from "react";
-import { Assignment, Reality, addStep, breakDown, removeAssignment, removeStep, replan, setActual, setEstimate, setStepDone } from "../api";
+import { Assignment, Reality, addStep, breakDown, removeAssignment, removeStep, replan, reportStuck, setActual, setEstimate, setStepDone, STUCK_LABELS, StuckReason } from "../api";
 import { dayLabel, dayDiff, dueLabel } from "../dates";
 
 type Props = {
@@ -55,6 +55,8 @@ export default function AssignmentCard({ a, reality, onChange, onRemoved, onStar
   const [actual, setActualText] = useState("");
   const [kind, setKind] = useState("");
   const [text, setText] = useState("");
+  const [stuckOn, setStuckOn] = useState<number | null>(null);
+  const [rescue, setRescue] = useState("");
   const done = a.steps.filter((s) => s.done).length;
   const due = a.due_at ? dueLabel(a.due_at) : null;
 
@@ -71,6 +73,17 @@ export default function AssignmentCard({ a, reality, onChange, onRemoved, onStar
     if (!text.trim()) return;
     await run(() => addStep(a.id, text.trim()));
     setText("");
+  }
+
+  async function stuck(stepId: number, reason: StuckReason) {
+    setStuckOn(null);
+    try {
+      const res = await reportStuck(stepId, reason);
+      setRescue(res.message);
+      onChange(res.assignment);
+    } catch (e) {
+      onError((e as Error).message);
+    }
   }
 
   const nextStep = a.steps.find((s) => !s.done);
@@ -106,6 +119,14 @@ export default function AssignmentCard({ a, reality, onChange, onRemoved, onStar
           {reality && !a.done && reality.verdict !== "done" && (
             <p className={`reality verdict-${reality.verdict}`}>
               <b>Reality check:</b> {reality.message}
+            </p>
+          )}
+          {rescue && (
+            <p className="rescue">
+              {rescue}{" "}
+              <button className="link" onClick={() => setRescue("")}>
+                Got it
+              </button>
             </p>
           )}
           {a.steps.length === 0 ? (
@@ -155,9 +176,24 @@ export default function AssignmentCard({ a, reality, onChange, onRemoved, onStar
                   {s.planned_for && !s.done && (
                     <span className={`pill ${dayDiff(s.planned_for) < 0 ? "urgent" : ""}`}>{dayLabel(s.planned_for)}</span>
                   )}
+                  {!s.done && (
+                    <button className="link stuck-btn" onClick={() => setStuckOn(stuckOn === s.id ? null : s.id)}>
+                      Stuck?
+                    </button>
+                  )}
                   <button className="link" aria-label="Delete step" onClick={() => run(() => removeStep(s.id))}>
                     ✕
                   </button>
+                  {stuckOn === s.id && (
+                    <div className="ask stuck-pick">
+                      <span>What's in the way?</span>
+                      {(Object.keys(STUCK_LABELS) as StuckReason[]).map((r) => (
+                        <button key={r} type="button" className="secondary" onClick={() => stuck(s.id, r)}>
+                          {STUCK_LABELS[r]}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   {asking === s.id && (
                     <form
                       className="ask"

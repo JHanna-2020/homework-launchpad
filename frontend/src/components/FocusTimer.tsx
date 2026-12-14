@@ -12,6 +12,11 @@ export default function FocusTimer({ label, minutes = 10, onLog, onClose }: Prop
   const total = minutes * 60;
   const [left, setLeft] = useState(total);
   const logged = useRef(false);
+  // Count from wall-clock time: background tabs throttle setInterval, which would under-count.
+  const startedAt = useRef(Date.now());
+  useEffect(() => {
+    startedAt.current = Date.now();
+  }, [total]);
 
   const finish = (secondsWorked: number) => {
     if (logged.current) return;
@@ -22,9 +27,12 @@ export default function FocusTimer({ label, minutes = 10, onLog, onClose }: Prop
   };
 
   useEffect(() => {
-    const id = setInterval(() => setLeft((l) => Math.max(0, l - 1)), 1000);
+    const id = setInterval(() => {
+      const elapsed = Math.floor((Date.now() - startedAt.current) / 1000);
+      setLeft(Math.max(0, total - elapsed));
+    }, 1000);
     return () => clearInterval(id);
-  }, []);
+  }, [total]);
 
   useEffect(() => {
     if (left === 0) finish(total);
@@ -45,7 +53,7 @@ export default function FocusTimer({ label, minutes = 10, onLog, onClose }: Prop
         <div className="bar">
           <span style={{ width: `${pct}%` }} />
         </div>
-        <button onClick={() => finish(total - left)}>{total - left >= 60 ? "Done for now" : "Cancel"}</button>
+        <button onClick={() => finish(Math.min(total, Math.floor((Date.now() - startedAt.current) / 1000)))}>{total - left >= 60 ? "Done for now" : "Cancel"}</button>
       </div>
     </div>
   );

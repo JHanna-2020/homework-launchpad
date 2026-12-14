@@ -12,6 +12,10 @@ A web app for students who put things off. Instead of a list of due dates, it tu
 
   ![Reality check](docs/screenshots/reality-check.png)
 
+- **Stuck rescue.** Every open step has a "Stuck?" button. Say why (too big, unclear, dreading it, drained, distracted) and the plan changes to fit that reason: a too-big step is split into three with a 5-minute opener, an unclear one gets a "define done" step first, dread gets an "ugly version" step, and so on. Reasons are logged, and after three you see what usually blocks you with a matching tip. Trackers mostly answer a missed step with a red overdue badge; this treats it as information. Rule-based, so it stays free. Code: `backend/app/stuck.py`.
+
+  ![Stuck rescue](docs/screenshots/stuck.png)
+
 - **Small first steps, tuned for engineering coursework.** Templates for coding projects, hardware/circuit/FPGA labs, debugging, lab reports, problem sets, group projects and exam study (plus essays, reading and presentations). The type is auto-detected from the title ("Verilog lab 3", "OS project 2", "Discrete math pset 6") or picked by hand. Every breakdown starts with a step that takes a couple of minutes. No API key and no cost, because it's rule-based.
 
   ![Hardware lab breakdown](docs/screenshots/hardware-lab.png)
@@ -55,33 +59,9 @@ CI runs both on every pull request.
 
 `backend/app/reality.py`: personal factor = total actual minutes / total estimated minutes over finished steps (clamped to 0.5x-4x, needs 3+ samples). For each open assignment, remaining estimated minutes x factor is compared with the time available before the due date at a daily budget (90 min/day by default). That gives the verdict and a "start by" date. Every rule is covered by unit tests.
 
-## Landing the PR stack
+## How stuck rescue works
 
-The pull requests are stacked: each one is based on the one before it, so they have to land in order. Merge them one at a time, oldest first:
-
-| Order | PR | What it adds |
-|---|---|---|
-| 1 | #1 | Project foundation |
-| 2 | #2 | Breakdown, planning, timer, streak, Reality check |
-| 2b | #3 | Stuck rescue (another branch; land right after #2, see below) |
-| 3 | #4 | Daily budget setting |
-| 4 | #5 | One-service free deploy (Render + Neon) |
-| 5 | #6 | Daily commitment ("one thing today") |
-| 6 | #7 | Accountability partners |
-| 7 | #8 | Redesign |
-| 8 | #9 | Choose the name partners see |
-| 9 | #10 | Weekly review |
-| 10 | #11 | Download my data |
-
-How to do each one on GitHub:
-1. Merge the lowest open PR into `main`. Prefer **Create a merge commit**; squashing makes the next PR's diff look doubled.
-2. GitHub retargets the next PR to `main` by itself only if the merged PR's branch is deleted on merge (tick **Delete branch**). If it doesn't, open it, press **Edit** by the title, and change the base branch to `main`.
-3. Wait for the checks on that PR to go green, then merge it, and repeat.
-
-Rough edges:
-- **#3 (Stuck rescue) is from another branch** and edits some of the same files (`reality.py`, `main.py`). Land it after #2, expect a small merge conflict, and keep both sides' code.
-- After every PR is in, run `pytest` in `backend/` and `npm run build` in `frontend/` once on `main`.
-- Deploying is separate: follow `DEPLOY.md` once it's on `main`. It has not been tried against real Render and Neon accounts yet, so the first deploy is the real test.
+`POST /steps/{id}/stuck` logs a `StuckEvent`, replaces or precedes the step with the rescue steps for that reason, and re-plans the schedule. `GET /stuck/insights` returns counts per reason and a tip for the most common one (needs 3+ events). The five reasons are the app's own heuristic, not a validated scale. The idea comes from [a review of procrastination apps](https://pmc.ncbi.nlm.nih.gov/articles/PMC11888082), which found they lean on planning and monitoring while techniques that address how a task feels are underused.
 
 ## Notes on design choices
 

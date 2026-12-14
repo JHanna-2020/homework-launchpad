@@ -33,3 +33,16 @@ def test_users_cannot_touch_each_others_assignments(client):
     assert client.patch(f"/assignments/{aid}", json={"done": True}, headers=b).status_code == 404
     assert client.delete(f"/assignments/{aid}", headers=b).status_code == 404
     assert client.get("/assignments", headers=b).json() == []
+
+
+def test_patch_with_null_is_rejected_not_500(client, headers):
+    aid = client.post("/assignments", json={"title": "x"}, headers=headers).json()["id"]
+    for body in ({"title": None}, {"done": None}, {"notes": None}):
+        assert client.patch(f"/assignments/{aid}", json=body, headers=headers).status_code == 422
+    assert client.patch(f"/assignments/{aid}", json={"due_at": None}, headers=headers).status_code == 200
+
+
+def test_blank_title_rejected_and_due_at_is_utc(client, headers):
+    assert client.post("/assignments", json={"title": "   "}, headers=headers).status_code == 422
+    out = client.post("/assignments", json={"title": "x", "due_at": "2030-01-01T23:00:00Z"}, headers=headers).json()
+    assert out["due_at"].endswith("Z") or out["due_at"].endswith("+00:00")

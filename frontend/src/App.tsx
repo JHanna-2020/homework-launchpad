@@ -5,6 +5,8 @@ import {
   RealityReport,
   Settings,
   Stats,
+  StuckInsights as StuckData,
+  getStuckInsights,
   createAssignment,
   getCommitment,
   getReality,
@@ -18,6 +20,7 @@ import {
 import AssignmentCard from "./components/AssignmentCard";
 import AuthForm from "./components/AuthForm";
 import FocusTimer from "./components/FocusTimer";
+import StuckInsights from "./components/StuckInsights";
 import FriendsPanel from "./components/FriendsPanel";
 import OneThing from "./components/OneThing";
 import SettingsPanel from "./components/SettingsPanel";
@@ -31,6 +34,7 @@ function Dashboard({ onLogout, panel, onClosePanel }: { onLogout: () => void; pa
   const [stats, setStats] = useState<Stats | null>(null);
   const [showWeek, setShowWeek] = useState(false);
   const [reality, setReality] = useState<RealityReport | null>(null);
+  const [stuckData, setStuckData] = useState<StuckData | null>(null);
   const [commitment, setCommitment] = useState<Commitment | null>(null);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [error, setError] = useState("");
@@ -41,13 +45,15 @@ function Dashboard({ onLogout, panel, onClosePanel }: { onLogout: () => void; pa
 
   const reload = useCallback(async () => {
     try {
-      const [list, s, r, c, loadedSettings] = await Promise.all([
+      const [list, s, r, c, loadedSettings, st] = await Promise.all([
         listAssignments(),
         getStats(),
         getReality(),
         getCommitment(),
         getSettings(),
+        getStuckInsights().catch(() => null),
       ]);
+      setStuckData(st);
       setItems(list);
       setStats(s);
       setReality(r);
@@ -75,11 +81,12 @@ function Dashboard({ onLogout, panel, onClosePanel }: { onLogout: () => void; pa
 
   const replace = (a: Assignment) => {
     setItems((cur) => cur && cur.map((x) => (x.id === a.id ? a : x)));
-    Promise.all([getStats(), getReality(), getCommitment()])
-      .then(([s, r, c]) => {
+    Promise.all([getStats(), getReality(), getCommitment(), getStuckInsights().catch(() => null)])
+      .then(([s, r, c, st]) => {
         setStats(s);
         setReality(r);
         setCommitment(c);
+        setStuckData(st);
       })
       .catch(() => {});
   };
@@ -197,6 +204,8 @@ function Dashboard({ onLogout, panel, onClosePanel }: { onLogout: () => void; pa
       </button>
 
       <TodayPlan items={items ?? []} onStart={(label, assignmentId, stepId) => setTimer({ label, assignmentId, stepId })} />
+
+      <StuckInsights data={stuckData} />
 
       <form className="card row" onSubmit={add}>
         <input placeholder="What's due? e.g. Verilog lab 3" value={title} onChange={(e) => setTitle(e.target.value)} required />

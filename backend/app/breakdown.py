@@ -71,7 +71,7 @@ TEMPLATES: dict[str, tuple[str, list[str]]] = {
         ],
     ),
     "coding": (
-        r"\b(lab|labs|programs?|programming|coding|code|implement|assignment \d+|project \d+|data structures?|algorithms?|compilers?|operating systems?|os|kernel|database|sql|api|web ?app|sockets?|networks?|networking|c\+\+|python|java|rust)\b",
+        r"(?<!pre-)(?<!post-)\b(lab|labs|programs?|programming|coding|code|implement|assignment \d+|project \d+|data structures?|algorithms?|compilers?|operating systems?|os|kernel|database|sql|api|web ?app|sockets?|networks?|networking|c\+\+|python|java|rust)\b",
         [
             "Read the instructions once and write down what the finished program must do",
             "Create the repo or files and make sure a 'hello world' builds and runs",
@@ -84,7 +84,7 @@ TEMPLATES: dict[str, tuple[str, list[str]]] = {
         ],
     ),
     "exam": (
-        r"\b(exams?|midterms?|studying|study)\b|\bfinals?\b(?! (paper|project|report|presentation|essay|lab))|(?<!reading )\b(quiz|test)\b(?! (report|case|bench))",
+        r"\b(exams?|midterms?|studying|study)\b|\bfinals?\b(?! (paper|project|report|presentation|essay|lab))|(?<!reading )\b(quiz|test)\b(?! (report|case|bench|anxiety|scores?|plan|suite|automation))",
         [
             "Gather the syllabus, notes, slides and old homework in one place",
             "List every topic that could be covered",
