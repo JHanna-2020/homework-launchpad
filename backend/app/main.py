@@ -1,5 +1,6 @@
 import os
-from datetime import date
+from collections import Counter
+from datetime import date, timedelta
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Response, status
 from fastapi.middleware.cors import CORSMiddleware
@@ -16,6 +17,7 @@ from .commitments import is_kept, tally
 from .models import Assignment, Cheer, Commitment, FocusSession, Partnership, Step, User
 from .planning import local_today, plan_dates, streak, to_local_date
 from . import social
+from .review import week_summary
 from .reality import assess, calibration_factor, estimate_for, remaining_minutes
 
 app = FastAPI(title="Homework Launchpad")
@@ -519,6 +521,37 @@ def stats(tz_offset: int = TzOffset, user: User = Depends(current_user), db: Ses
         total_minutes=total,
         steps_done=len(step_rows),
     )
+
+
+@app.get("/review", response_model=schemas.ReviewOut)
+def weekly_review(tz_offset: int = TzOffset, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Last 7 days vs the 7 before: focus time, steps finished, promises kept."""
+    _remember_tz(db, user, tz_offset)
+    today = local_today(tz_offset)
+    since = today - timedelta(days=13)
+    focus: dict[date, int] = dict(
+        db.execute(
+            select(FocusSession.day, func.sum(FocusSession.minutes))
+            .where(FocusSession.user_id == user.id, FocusSession.day >= since)
+            .group_by(FocusSession.day)
+        ).all()
+    )
+    steps = Counter(
+        d
+        for (d,) in db.execute(
+            select(Step.completed_on)
+            .join(Assignment)
+            .where(Assignment.user_id == user.id, Step.done.is_(True), Step.completed_on >= since)
+        )
+    )
+    promises = list(
+        db.scalars(
+            select(Commitment).where(Commitment.user_id == user.id, Commitment.day >= since).options(selectinload(Commitment.step))
+        )
+    )
+    factor, samples = _calibration(db, user)
+    summary = week_summary(today, focus, steps, promises)
+    return schemas.ReviewOut(**summary, estimate_factor=factor, calibration_samples=samples)
 
 
 mount_frontend(app)  # must stay last so it never shadows an API route

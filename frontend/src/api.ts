@@ -108,6 +108,16 @@ export const logFocus = (minutes: number, assignment_id: number | null, step_id:
 export const getReality = () => request<RealityReport>("/reality");
 export const getStats = () => request<Stats>("/stats");
 
+export type ReviewWeek = { minutes: number; steps_done: number; active_days: number; promises_made: number; promises_kept: number };
+export type Review = {
+  days: { day: string; minutes: number; steps_done: number }[];
+  this_week: ReviewWeek;
+  last_week: ReviewWeek;
+  estimate_factor: number;
+  calibration_samples: number;
+};
+export const getReview = () => request<Review>("/review");
+
 export type Settings = { daily_minutes: number; display_name: string };
 export const getSettings = () => request<Settings>("/settings");
 export const saveSettings = (patch: Partial<Settings>) => request<Settings>("/settings", send("PUT", patch));

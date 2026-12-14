@@ -21,6 +21,7 @@ import FocusTimer from "./components/FocusTimer";
 import FriendsPanel from "./components/FriendsPanel";
 import OneThing from "./components/OneThing";
 import SettingsPanel from "./components/SettingsPanel";
+import ReviewPanel from "./components/ReviewPanel";
 import TodayPlan from "./components/TodayPlan";
 
 type Panel = "settings" | "friends" | null;
@@ -28,6 +29,7 @@ type Panel = "settings" | "friends" | null;
 function Dashboard({ onLogout, panel, onClosePanel }: { onLogout: () => void; panel: Panel; onClosePanel: () => void }) {
   const [items, setItems] = useState<Assignment[] | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);
+  const [showWeek, setShowWeek] = useState(false);
   const [reality, setReality] = useState<RealityReport | null>(null);
   const [commitment, setCommitment] = useState<Commitment | null>(null);
   const [settings, setSettings] = useState<Settings | null>(null);
@@ -170,6 +172,12 @@ function Dashboard({ onLogout, panel, onClosePanel }: { onLogout: () => void; pa
       {stats && stats.calibration_samples < 3 && (
         <p className="calibration">Finish a few steps and log how long they took. The reality check learns your real pace.</p>
       )}
+      {stats && (
+        <button className="link week-link" aria-expanded={showWeek} onClick={() => setShowWeek((v) => !v)}>
+          {showWeek ? "Hide your week" : "See your week"}
+        </button>
+      )}
+      {showWeek && <ReviewPanel onClose={() => setShowWeek(false)} />}
 
       <OneThing
         commitment={commitment}
