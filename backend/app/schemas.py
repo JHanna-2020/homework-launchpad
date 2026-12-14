@@ -82,6 +82,28 @@ class Stats(BaseModel):
     commitments_kept: int = 0
 
 
+class ReviewDay(BaseModel):
+    day: date
+    minutes: int
+    steps_done: int
+
+
+class ReviewWeek(BaseModel):
+    minutes: int
+    steps_done: int
+    active_days: int
+    promises_made: int
+    promises_kept: int
+
+
+class ReviewOut(BaseModel):
+    days: list[ReviewDay]
+    this_week: ReviewWeek
+    last_week: ReviewWeek
+    estimate_factor: float
+    calibration_samples: int
+
+
 class RealityOut(BaseModel):
     verdict: str
     remaining_minutes: int
