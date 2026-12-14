@@ -235,10 +235,25 @@ function Dashboard({ onLogout, panel, onClosePanel }: { onLogout: () => void; pa
         </div>
       </form>
       <PasteList onAdded={reload} />
-      {error && <p className="error" role="alert">{error}</p>}
+      {error && items !== null && <p className="error" role="alert">{error}</p>}
 
       {items === null ? (
-        <p className="muted">Loading...</p>
+        error ? (
+          <div className="load-error" role="alert">
+            <p>{error}</p>
+            <button
+              type="button"
+              onClick={() => {
+                setError("");
+                reload();
+              }}
+            >
+              Try again
+            </button>
+          </div>
+        ) : (
+          <SlowLoad />
+        )
       ) : (
         <>
           <ul className="list">
@@ -262,6 +277,20 @@ function Dashboard({ onLogout, panel, onClosePanel }: { onLogout: () => void; pa
         />
       )}
     </>
+  );
+}
+
+// The free host puts the server to sleep when idle, so the first load can take ~30s. Say so instead of looking frozen.
+function SlowLoad() {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setSlow(true), 4000);
+    return () => clearTimeout(t);
+  }, []);
+  return (
+    <p className="muted" role="status">
+      {slow ? "Waking up the server. The first load after a while can take up to 30 seconds." : "Loading..."}
+    </p>
   );
 }
 

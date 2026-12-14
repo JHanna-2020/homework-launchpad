@@ -63,13 +63,19 @@ const tz = () => -new Date().getTimezoneOffset();
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const url = BASE + path + (path.includes("?") ? "&" : "?") + `tz_offset=${tz()}`;
-  const res = await fetch(url, {
-    ...init,
-    headers: {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-  });
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      ...init,
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+    });
+  } catch {
+    // fetch only throws when the request never got an answer (offline, server asleep, blocked).
+    throw new Error("Can't reach the server. Check your connection and try again.");
+  }
   if (res.status === 401 && token) logout();
   if (!res.ok) {
     const detail = await res.json().catch(() => null);

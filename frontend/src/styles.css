@@ -231,6 +231,13 @@ input[type=checkbox]:checked {
 .google[hidden] { display: none; }
 .google p { margin: 0; text-align: center; }
 
+.load-error {
+  border: 2px solid var(--ink, #14213d);
+  border-radius: 6px;
+  padding: 1rem;
+  margin: 1rem 0;
+}
+.load-error p { margin: 0 0 0.75rem; }
 textarea { width: 100%; padding: 10px 12px; border: 1.5px solid var(--rule); border-radius: var(--radius); font: inherit; background: #fff; color: var(--ink); resize: vertical; box-sizing: border-box; }
 textarea:hover { border-color: var(--graphite); }
 textarea:focus { border-color: var(--blue); }
