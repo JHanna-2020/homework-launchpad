@@ -13,7 +13,7 @@ from .breakdown import KINDS, break_down
 from .db import get_db
 from .models import Assignment, FocusSession, Step, StuckEvent, User
 from .planning import local_today, plan_dates, streak, to_local_date
-from .reality import DEFAULT_DAILY_MINUTES, assess, calibration_factor, estimate_for
+from .reality import DEFAULT_DAILY_MINUTES, assess, calibration_factor, estimate_for, remaining_minutes
 from .stuck import rescue, summarize
 
 app = FastAPI(title="Homework Launchpad")
@@ -122,10 +122,8 @@ def delete_assignment(assignment_id: int, user: User = Depends(current_user), db
 # ---------- steps ----------
 
 
-def _refresh(a: Assignment) -> None:
-    """Keep step positions contiguous and the assignment's done flag in step with its steps."""
-    for i, s in enumerate(a.steps):
-        s.position = i
+def _sync_done(a: Assignment) -> None:
+    """An assignment is done when it has steps and every one is finished."""
     a.done = bool(a.steps) and all(s.done for s in a.steps)
 
 
@@ -158,10 +156,15 @@ def breakdown(
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"kind must be one of: {', '.join(KINDS)}")
     if a.steps and not replace:
         raise HTTPException(status.HTTP_409_CONFLICT, "Assignment already has steps (use replace=true)")
-    # Finished steps (and the real times logged on them) are history: keep them.
-    kept = [st for st in a.steps if st.done]
-    a.steps[:] = kept + [Step(text=t, estimate_minutes=estimate_for(t)) for t in break_down(a.title, a.notes, kind)]
-    _refresh(a)
+    # Finished steps hold the real-time data behind your pace factor and streak, so keep them.
+    for step in [s for s in a.steps if not s.done]:
+        a.steps.remove(step)
+    start = len(a.steps)
+    a.steps.extend(
+        Step(position=start + i, text=t, estimate_minutes=estimate_for(t))
+        for i, t in enumerate(break_down(a.title, a.notes, kind))
+    )
+    _sync_done(a)
     _replan(a, tz_offset)
     db.commit()
     return a
@@ -190,7 +193,7 @@ def add_step(
 ):
     a = _owned(db, user, assignment_id)
     a.steps.append(Step(position=len(a.steps), text=body.text, estimate_minutes=estimate_for(body.text)))
-    _refresh(a)
+    _sync_done(a)
     _replan(a, tz_offset)
     db.commit()
     return a
@@ -219,17 +222,26 @@ def update_step(
     if "actual_minutes" in data:
         step.actual_minutes = data["actual_minutes"]
     a = step.assignment
-    _refresh(a)
+    if "done" in data:  # other edits must not override a manually set assignment status
+        _sync_done(a)
     db.commit()
     return a
 
 
 @app.delete("/steps/{step_id}", response_model=schemas.AssignmentOut)
-def delete_step(step_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+def delete_step(
+    step_id: int,
+    tz_offset: int = TzOffset,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
     step = _owned_step(db, user, step_id)
     a = step.assignment
     a.steps.remove(step)
-    _refresh(a)
+    for i, s in enumerate(a.steps):
+        s.position = i
+    _sync_done(a)
+    _replan(a, tz_offset)
     db.commit()
     return a
 
@@ -256,7 +268,9 @@ def stuck(
     at = steps.index(step)
     steps[at : at + (1 if fix.replace_original else 0)] = new  # replace the step, or slot in before it
     a.steps[:] = steps
-    _refresh(a)
+    for i, st in enumerate(a.steps):
+        st.position = i
+    _sync_done(a)
     _replan(a, tz_offset)
     db.add(StuckEvent(user_id=user.id, assignment_id=a.id, reason=body.reason))
     db.commit()
@@ -315,7 +329,7 @@ def reality(
     for a in db.scalars(select(Assignment).where(Assignment.user_id == user.id, Assignment.done.is_(False))):
         if not a.steps:
             continue
-        remaining = sum(s.estimate_minutes for s in a.steps if not s.done)
+        remaining = sum(remaining_minutes(s.estimate_minutes, s.actual_minutes) for s in a.steps if not s.done)
         due = to_local_date(a.due_at, tz_offset) if a.due_at else None
         r = assess(remaining, factor, today, due, daily_minutes)
         out[a.id] = schemas.RealityOut(**r.__dict__)

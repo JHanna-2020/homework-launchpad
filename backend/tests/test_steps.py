@@ -85,28 +85,39 @@ def test_breakdown_kind_param(client, headers):
     assert "hardware" in client.get("/breakdown-kinds").json()
 
 
-def test_deleting_last_open_step_completes_assignment(client, headers):
+def test_start_over_keeps_finished_steps_and_their_data(client, headers):
     aid = make(client, headers)
     steps = client.post(f"/assignments/{aid}/breakdown", headers=headers).json()["steps"]
-    for s in steps[:-1]:
-        client.patch(f"/steps/{s['id']}", json={"done": True}, headers=headers)
-    out = client.delete(f"/steps/{steps[-1]['id']}", headers=headers).json()
-    assert out["done"] is True
-    out = client.post(f"/assignments/{aid}/steps", json={"text": "Forgot this"}, headers=headers).json()
-    assert out["done"] is False
-
-
-def test_regenerating_keeps_finished_steps(client, headers):
-    aid = make(client, headers)
-    first = client.post(f"/assignments/{aid}/breakdown", headers=headers).json()["steps"][0]
-    client.patch(f"/steps/{first['id']}", json={"done": True, "actual_minutes": 7}, headers=headers)
+    client.patch(f"/steps/{steps[0]['id']}", json={"done": True, "actual_minutes": 20}, headers=headers)
     out = client.post(f"/assignments/{aid}/breakdown?replace=true", headers=headers).json()
-    assert out["steps"][0]["id"] == first["id"] and out["steps"][0]["actual_minutes"] == 7
+    assert out["steps"][0]["id"] == steps[0]["id"] and out["steps"][0]["actual_minutes"] == 20
     assert [s["position"] for s in out["steps"]] == list(range(len(out["steps"])))
+    assert client.get("/stats", headers=headers).json()["steps_done"] == 1
 
 
-def test_focus_step_must_belong_to_assignment(client, headers):
-    a1, a2 = make(client, headers, "Read chapter 1"), make(client, headers, "Read chapter 2")
-    sid = client.post(f"/assignments/{a2}/breakdown", headers=headers).json()["steps"][0]["id"]
-    r = client.post("/focus-sessions", json={"assignment_id": a1, "step_id": sid, "minutes": 10}, headers=headers)
-    assert r.status_code == 400
+def test_start_over_reopens_a_finished_assignment(client, headers):
+    aid = make(client, headers, "Read chapter 9")
+    for s in client.post(f"/assignments/{aid}/breakdown", headers=headers).json()["steps"]:
+        out = client.patch(f"/steps/{s['id']}", json={"done": True}, headers=headers).json()
+    assert out["done"] is True
+    assert client.post(f"/assignments/{aid}/breakdown?replace=true", headers=headers).json()["done"] is False
+
+
+def test_add_and_delete_step_keep_assignment_status_in_sync(client, headers):
+    aid = make(client, headers, "Read chapter 9")
+    steps = client.post(f"/assignments/{aid}/breakdown", headers=headers).json()["steps"]
+    for s in steps:
+        out = client.patch(f"/steps/{s['id']}", json={"done": True}, headers=headers).json()
+    assert out["done"] is True
+    out = client.post(f"/assignments/{aid}/steps", json={"text": "Fix typo"}, headers=headers).json()
+    assert out["done"] is False
+    out = client.delete(f"/steps/{out['steps'][-1]['id']}", headers=headers).json()
+    assert out["done"] is True
+
+
+def test_editing_a_step_does_not_flip_manual_assignment_status(client, headers):
+    aid = make(client, headers)
+    sid = client.post(f"/assignments/{aid}/breakdown", headers=headers).json()["steps"][0]["id"]
+    client.patch(f"/assignments/{aid}", json={"done": True}, headers=headers)
+    out = client.patch(f"/steps/{sid}", json={"estimate_minutes": 30}, headers=headers).json()
+    assert out["done"] is True

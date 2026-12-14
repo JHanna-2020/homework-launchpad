@@ -1,6 +1,6 @@
 from datetime import date, datetime, timedelta, timezone
 
-from app.reality import assess, calibration_factor, estimate_for
+from app.reality import assess, calibration_factor, estimate_for, remaining_minutes
 
 TODAY = date(2026, 12, 14)
 
@@ -91,3 +91,9 @@ def test_reality_is_per_user(client, headers):
     other = client.post("/auth/register", json={"email": "b@example.com", "password": "password123"}).json()
     h2 = {"Authorization": f"Bearer {other['access_token']}"}
     assert client.get("/reality", headers=h2).json()["assignments"] == {}
+
+
+def test_logged_time_reduces_remaining_but_never_to_zero():
+    assert remaining_minutes(45, None) == 45
+    assert remaining_minutes(45, 30) == 15
+    assert remaining_minutes(45, 60) == 5

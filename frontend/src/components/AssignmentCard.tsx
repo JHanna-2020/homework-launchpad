@@ -141,12 +141,19 @@ export default function AssignmentCard({ a, reality, onChange, onRemoved, onStar
                   <input
                     type="checkbox"
                     checked={s.done}
-                    onChange={(e) => {
-                      run(() => setStepDone(s.id, e.target.checked));
-                      if (e.target.checked) {
-                        // Timer minutes may cover only part of the work, so always confirm the total.
-                        setAsking(s.id);
-                        setActualText(String(s.actual_minutes ?? s.estimate_minutes));
+                    onChange={async (e) => {
+                      const checked = e.target.checked;
+                      try {
+                        const updated = await setStepDone(s.id, checked);
+                        onChange(updated);
+                        // Ask only if nothing was recorded yet (the timer may already have logged time).
+                        const fresh = updated.steps.find((x) => x.id === s.id);
+                        if (checked && fresh && fresh.actual_minutes == null) {
+                          setAsking(s.id);
+                          setActualText(String(s.estimate_minutes));
+                        }
+                      } catch (err) {
+                        onError((err as Error).message);
                       }
                     }}
                   />
@@ -226,7 +233,7 @@ export default function AssignmentCard({ a, reality, onChange, onRemoved, onStar
                   Re-plan from today
                 </button>
                 <button className="secondary" onClick={() => run(() => breakDown(a.id, true, kind))}>
-                  Start over
+                  Redo unfinished steps
                 </button>
                 <KindPicker value={kind} onChange={setKind} />
               </>

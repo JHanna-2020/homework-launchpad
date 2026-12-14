@@ -8,7 +8,7 @@ type Props = {
 
 /** Everything planned for today (or overdue), across all assignments. */
 export default function TodayPlan({ items, onStart }: Props) {
-  const due = items.flatMap((a) =>
+  const due = items.filter((a) => !a.done).flatMap((a) =>
     a.steps.filter((s) => !s.done && s.planned_for && dayDiff(s.planned_for) <= 0).map((s) => ({ a, s })),
   );
 

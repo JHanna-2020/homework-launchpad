@@ -37,7 +37,7 @@ docker compose up --build
 # backend (SQLite by default)
 cd backend && python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-alembic upgrade head
+alembic upgrade head   # also safe on a database from Step 1
 uvicorn app.main:app --reload
 
 # frontend

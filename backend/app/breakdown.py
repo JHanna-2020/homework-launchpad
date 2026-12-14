@@ -22,7 +22,7 @@ TEMPLATES: dict[str, tuple[str, list[str]]] = {
         ],
     ),
     "hardware": (
-        r"\b(circuits?|breadboard|verilog|vhdl|fpga|arduino|microcontrollers?|embedded|raspberry|pcb|schematic|logic|multisim|spice|oscilloscope|hardware|assembly|mips|arm|risc|gates?|timing|sensors?)\b",
+        r"\b(circuits?|breadboard|verilog|vhdl|fpga|arduino|microcontrollers?|embedded|raspberry pi|pcb|schematic|digital logic|logic (gates?|circuits?|design)|multisim|spice|oscilloscope|hardware|assembly|mips|arm (assembly|cortex)|risc|timing diagrams?|sensors?)\b",
         [
             "Reread the spec and write down the inputs, outputs, and what 'working' looks like",
             "Sketch the schematic, block diagram, or truth table by hand",
@@ -84,7 +84,7 @@ TEMPLATES: dict[str, tuple[str, list[str]]] = {
         ],
     ),
     "exam": (
-        r"\b(exam|test|midterm|final|quiz|study)\b",
+        r"\b(exams?|midterms?|studying|study)\b|\bfinals?\b(?! (paper|project|report|presentation|essay|lab))|(?<!reading )\b(quiz|test)\b(?! (report|case|bench))",
         [
             "Gather the syllabus, notes, slides and old homework in one place",
             "List every topic that could be covered",
@@ -117,7 +117,7 @@ TEMPLATES: dict[str, tuple[str, list[str]]] = {
         ],
     ),
     "discussion": (
-        r"\b(discussion|post|response|reply|journal)\b",
+        r"\b(discussion|forum|response|reply|journal)\b",
         [
             "Reread the prompt and write down what it's asking in your own words",
             "Write a rough answer in 3-4 sentences",
@@ -150,6 +150,12 @@ TEMPLATES: dict[str, tuple[str, list[str]]] = {
         ],
     ),
 }
+
+# Exam words beat topic words ("Data structures midterm" is exam study, not coding).
+_ORDER = ["lab_report", "hardware", "debugging", "group", "problem_set", "exam", "coding",
+          "reading", "presentation", "discussion", "writing", "project"]
+assert set(_ORDER) == set(TEMPLATES)
+TEMPLATES = {k: TEMPLATES[k] for k in _ORDER}
 
 KINDS = list(TEMPLATES)
 
