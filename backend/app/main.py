@@ -114,6 +114,13 @@ def delete_assignment(assignment_id: int, user: User = Depends(current_user), db
 # ---------- steps ----------
 
 
+def _refresh(a: Assignment) -> None:
+    """Keep step positions contiguous and the assignment's done flag in step with its steps."""
+    for i, s in enumerate(a.steps):
+        s.position = i
+    a.done = bool(a.steps) and all(s.done for s in a.steps)
+
+
 def _replan(a: Assignment, tz_offset: int) -> None:
     """Spread the unfinished steps between today and the day before the due date."""
     today = local_today(tz_offset)
@@ -143,10 +150,10 @@ def breakdown(
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"kind must be one of: {', '.join(KINDS)}")
     if a.steps and not replace:
         raise HTTPException(status.HTTP_409_CONFLICT, "Assignment already has steps (use replace=true)")
-    a.steps.clear()
-    a.steps.extend(
-        Step(position=i, text=t, estimate_minutes=estimate_for(t)) for i, t in enumerate(break_down(a.title, a.notes, kind))
-    )
+    # Finished steps (and the real times logged on them) are history: keep them.
+    kept = [st for st in a.steps if st.done]
+    a.steps[:] = kept + [Step(text=t, estimate_minutes=estimate_for(t)) for t in break_down(a.title, a.notes, kind)]
+    _refresh(a)
     _replan(a, tz_offset)
     db.commit()
     return a
@@ -175,6 +182,7 @@ def add_step(
 ):
     a = _owned(db, user, assignment_id)
     a.steps.append(Step(position=len(a.steps), text=body.text, estimate_minutes=estimate_for(body.text)))
+    _refresh(a)
     _replan(a, tz_offset)
     db.commit()
     return a
@@ -193,14 +201,17 @@ def update_step(
     if "text" in data:
         step.text = data["text"]
     if "done" in data:
+        if data["done"] and not step.done:
+            step.completed_on = local_today(tz_offset)
+        elif not data["done"]:
+            step.completed_on = None
         step.done = data["done"]
-        step.completed_on = local_today(tz_offset) if step.done else None
     if "estimate_minutes" in data:
         step.estimate_minutes = data["estimate_minutes"]
     if "actual_minutes" in data:
         step.actual_minutes = data["actual_minutes"]
     a = step.assignment
-    a.done = bool(a.steps) and all(s.done for s in a.steps)
+    _refresh(a)
     db.commit()
     return a
 
@@ -210,8 +221,7 @@ def delete_step(step_id: int, user: User = Depends(current_user), db: Session = 
     step = _owned_step(db, user, step_id)
     a = step.assignment
     a.steps.remove(step)
-    for i, s in enumerate(a.steps):
-        s.position = i
+    _refresh(a)
     db.commit()
     return a
 
@@ -238,8 +248,7 @@ def stuck(
     at = steps.index(step)
     steps[at : at + (1 if fix.replace_original else 0)] = new  # replace the step, or slot in before it
     a.steps[:] = steps
-    for i, s in enumerate(a.steps):
-        s.position = i
+    _refresh(a)
     _replan(a, tz_offset)
     db.add(StuckEvent(user_id=user.id, assignment_id=a.id, reason=body.reason))
     db.commit()
@@ -267,6 +276,8 @@ def log_focus(
     if body.step_id is not None:
         # Time spent in the focus timer counts toward the step's real duration.
         step = _owned_step(db, user, body.step_id)
+        if body.assignment_id is not None and step.assignment_id != body.assignment_id:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Step does not belong to that assignment")
         step.actual_minutes = (step.actual_minutes or 0) + body.minutes
     db.add(FocusSession(user_id=user.id, assignment_id=body.assignment_id, minutes=body.minutes, day=local_today(tz_offset)))
     db.commit()

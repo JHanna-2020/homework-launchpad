@@ -83,3 +83,30 @@ def test_breakdown_kind_param(client, headers):
     assert "problem" in steps[0]["text"].lower()
     assert client.post(f"/assignments/{aid}/breakdown?kind=bogus&replace=true", headers=headers).status_code == 422
     assert "hardware" in client.get("/breakdown-kinds").json()
+
+
+def test_deleting_last_open_step_completes_assignment(client, headers):
+    aid = make(client, headers)
+    steps = client.post(f"/assignments/{aid}/breakdown", headers=headers).json()["steps"]
+    for s in steps[:-1]:
+        client.patch(f"/steps/{s['id']}", json={"done": True}, headers=headers)
+    out = client.delete(f"/steps/{steps[-1]['id']}", headers=headers).json()
+    assert out["done"] is True
+    out = client.post(f"/assignments/{aid}/steps", json={"text": "Forgot this"}, headers=headers).json()
+    assert out["done"] is False
+
+
+def test_regenerating_keeps_finished_steps(client, headers):
+    aid = make(client, headers)
+    first = client.post(f"/assignments/{aid}/breakdown", headers=headers).json()["steps"][0]
+    client.patch(f"/steps/{first['id']}", json={"done": True, "actual_minutes": 7}, headers=headers)
+    out = client.post(f"/assignments/{aid}/breakdown?replace=true", headers=headers).json()
+    assert out["steps"][0]["id"] == first["id"] and out["steps"][0]["actual_minutes"] == 7
+    assert [s["position"] for s in out["steps"]] == list(range(len(out["steps"])))
+
+
+def test_focus_step_must_belong_to_assignment(client, headers):
+    a1, a2 = make(client, headers, "Read chapter 1"), make(client, headers, "Read chapter 2")
+    sid = client.post(f"/assignments/{a2}/breakdown", headers=headers).json()["steps"][0]["id"]
+    r = client.post("/focus-sessions", json={"assignment_id": a1, "step_id": sid, "minutes": 10}, headers=headers)
+    assert r.status_code == 400

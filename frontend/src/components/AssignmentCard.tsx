@@ -143,9 +143,10 @@ export default function AssignmentCard({ a, reality, onChange, onRemoved, onStar
                     checked={s.done}
                     onChange={(e) => {
                       run(() => setStepDone(s.id, e.target.checked));
-                      if (e.target.checked && s.actual_minutes == null) {
+                      if (e.target.checked) {
+                        // Timer minutes may cover only part of the work, so always confirm the total.
                         setAsking(s.id);
-                        setActualText(String(s.estimate_minutes));
+                        setActualText(String(s.actual_minutes ?? s.estimate_minutes));
                       }
                     }}
                   />
