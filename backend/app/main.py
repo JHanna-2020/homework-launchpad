@@ -1,4 +1,6 @@
 import os
+from contextvars import ContextVar
+from urllib.parse import parse_qs
 from datetime import date
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Response, status
@@ -13,8 +15,9 @@ from .breakdown import KINDS, break_down
 from .db import get_db
 from .frontend import mount_frontend
 from .commitments import is_kept, tally
-from .models import Assignment, Commitment, FocusSession, Step, User
+from .models import Assignment, Cheer, Commitment, FocusSession, Partnership, Step, User
 from .planning import local_today, plan_dates, streak, to_local_date
+from . import social
 from .reality import assess, calibration_factor, estimate_for, remaining_minutes
 
 app = FastAPI(title="Homework Launchpad")
@@ -25,6 +28,24 @@ app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["*"], a
 # The browser sends its UTC offset in minutes (positive = ahead of UTC) so "today",
 # due dates and streaks follow the user's clock instead of the server's.
 TzOffset = Query(0, ge=-840, le=840, alias="tz_offset", description="Minutes ahead of UTC")
+
+
+tz_was_sent: ContextVar[bool] = ContextVar("tz_was_sent", default=False)
+
+
+class TzSentMiddleware:
+    """Notes whether the request's query string carried tz_offset, for _remember_tz."""
+
+    def __init__(self, app) -> None:
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http":
+            tz_was_sent.set("tz_offset" in parse_qs(scope.get("query_string", b"").decode("latin-1")))
+        await self.app(scope, receive, send)
+
+
+app.add_middleware(TzSentMiddleware)
 
 
 @app.get("/health")
@@ -246,6 +267,7 @@ def log_focus(
     user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ):
+    _remember_tz(db, user, tz_offset)
     if body.assignment_id is not None:
         _owned(db, user, body.assignment_id)
     if body.step_id is not None:
@@ -286,6 +308,7 @@ def _today_commitment(db: Session, user: User, today: date) -> Commitment | None
 
 @app.get("/commitment", response_model=schemas.CommitmentOut | None)
 def get_commitment(tz_offset: int = TzOffset, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    _remember_tz(db, user, tz_offset)
     c = _today_commitment(db, user, local_today(tz_offset))
     # A promise whose step was deleted is shown as "not picked yet" so you can choose again.
     return _commitment_out(c) if c and c.step else None
@@ -299,6 +322,7 @@ def put_commitment(
     db: Session = Depends(get_db),
 ):
     """Pick the one step you'll do today. Choosing again replaces today's pick."""
+    _remember_tz(db, user, tz_offset)
     step = _owned_step(db, user, body.step_id)
     if step.done:
         raise HTTPException(status.HTTP_409_CONFLICT, "That step is already finished")
@@ -321,6 +345,141 @@ def put_commitment(
     return _commitment_out(c)
 
 
+# ---------- accountability partners ----------
+
+
+@app.get("/invite", response_model=schemas.InviteOut)
+def my_invite(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    return schemas.InviteOut(code=social.ensure_invite_code(db, user))
+
+
+@app.post("/invite/regenerate", response_model=schemas.InviteOut)
+def regenerate_invite(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Replace your invite code. The old one stops working; existing partners stay linked."""
+    return schemas.InviteOut(code=social.assign_invite_code(db, user))
+
+
+def _remember_tz(db: Session, user: User, tz_offset: int) -> None:
+    # Only trust an offset the client actually sent; a request that omitted it carries the default 0.
+    if not tz_was_sent.get():
+        return
+    if user.tz_offset != tz_offset:
+        user.tz_offset = tz_offset
+        db.commit()
+
+
+@app.post("/partners", response_model=schemas.PartnerOut, status_code=status.HTTP_201_CREATED)
+def add_partner(
+    body: schemas.PartnerAdd,
+    tz_offset: int = TzOffset,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    """Link up using a friend's invite code. The friend shared it on purpose, so this links both ways.
+
+    The code is single-use: their next /invite shows a new one."""
+    if social.limiter.blocked(user.id):
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many wrong codes. Try again in an hour.")
+    other = db.scalar(select(User).where(User.invite_code == body.code.strip().upper()))
+    if other is None:
+        social.limiter.record_failure(user.id)
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No one has that invite code")
+    if other.id == user.id:
+        raise HTTPException(status.HTTP_409_CONFLICT, "That's your own code. Send it to a friend.")
+    if social.are_partners(db, user.id, other.id):
+        raise HTTPException(status.HTTP_409_CONFLICT, "You're already partners")
+    db.add_all([Partnership(user_id=user.id, partner_id=other.id), Partnership(user_id=other.id, partner_id=user.id)])
+    # A code works once: using it retires it, so a forwarded code can't link a second person.
+    social.assign_invite_code(db, other, commit=False)
+    try:
+        db.commit()
+    except IntegrityError:  # both sides linked at the same moment
+        db.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, "You're already partners")
+    _remember_tz(db, user, tz_offset)
+    return _partner_out(db, user, other)
+
+
+def _partner_out(db: Session, me: User, other: User) -> schemas.PartnerOut:
+    # Everything is measured in the partner's own day, so "today" means the same thing to both of you.
+    today = local_today(other.tz_offset)
+    streak_days, minutes, steps_done = social.activity(db, other.id, today)
+    cheered = db.scalar(select(Cheer.id).where(Cheer.from_id == me.id, Cheer.to_id == other.id, Cheer.day == today))
+    return schemas.PartnerOut(
+        user_id=other.id,
+        name=social.display_name(other),
+        streak=streak_days,
+        today_minutes=minutes,
+        steps_done=steps_done,
+        one_thing=social.one_thing_status(db, other.id, today),
+        cheered_today=cheered is not None,
+    )
+
+
+@app.get("/partners", response_model=list[schemas.PartnerOut])
+def list_partners(tz_offset: int = TzOffset, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    _remember_tz(db, user, tz_offset)
+    others = db.scalars(select(User).join(Partnership, Partnership.partner_id == User.id).where(Partnership.user_id == user.id))
+    return [_partner_out(db, user, o) for o in others]
+
+
+@app.delete("/partners/{partner_id}", status_code=status.HTTP_204_NO_CONTENT)
+def remove_partner(partner_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    if not social.are_partners(db, user.id, partner_id):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not your partner")
+    for row in db.scalars(
+        select(Partnership).where(
+            ((Partnership.user_id == user.id) & (Partnership.partner_id == partner_id))
+            | ((Partnership.user_id == partner_id) & (Partnership.partner_id == user.id))
+        )
+    ):
+        db.delete(row)
+    # Their copy of your invite code must stop working, or they could simply link again.
+    social.assign_invite_code(db, user, commit=False)
+    # A removed partner's cheers go with the link.
+    for cheer in db.scalars(
+        select(Cheer).where(
+            ((Cheer.from_id == user.id) & (Cheer.to_id == partner_id))
+            | ((Cheer.from_id == partner_id) & (Cheer.to_id == user.id))
+        )
+    ):
+        db.delete(cheer)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@app.post("/partners/{partner_id}/cheer", status_code=status.HTTP_201_CREATED)
+def cheer_partner(
+    partner_id: int,
+    tz_offset: int = TzOffset,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    if not social.are_partners(db, user.id, partner_id):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Not your partner")
+    _remember_tz(db, user, tz_offset)
+    # The cheer belongs to the recipient's day, so they see it on their "today".
+    today = local_today(db.get(User, partner_id).tz_offset)
+    if db.scalar(select(Cheer.id).where(Cheer.from_id == user.id, Cheer.to_id == partner_id, Cheer.day == today)):
+        raise HTTPException(status.HTTP_409_CONFLICT, "You already cheered them today")
+    db.add(Cheer(from_id=user.id, to_id=partner_id, day=today))
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, "You already cheered them today")
+    return {"ok": True}
+
+
+@app.get("/cheers", response_model=schemas.CheersOut)
+def my_cheers(tz_offset: int = TzOffset, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    _remember_tz(db, user, tz_offset)
+    senders = list(
+        db.scalars(select(User).join(Cheer, Cheer.from_id == User.id).where(Cheer.to_id == user.id, Cheer.day == local_today(user.tz_offset)))
+    )
+    return schemas.CheersOut(count_today=len(senders), from_names=[social.display_name(u) for u in senders])
+
+
 @app.get("/settings", response_model=schemas.Settings)
 def get_settings(user: User = Depends(current_user)):
     return user
@@ -341,6 +500,7 @@ def reality(
     db: Session = Depends(get_db),
 ):
     """Is each open assignment doable in the time you have, given how long *you* really take?"""
+    _remember_tz(db, user, tz_offset)
     if daily_minutes is None:
         daily_minutes = user.daily_minutes
     factor, samples = _calibration(db, user)
@@ -358,6 +518,7 @@ def reality(
 
 @app.get("/stats", response_model=schemas.Stats)
 def stats(tz_offset: int = TzOffset, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    _remember_tz(db, user, tz_offset)
     today = local_today(tz_offset)
     focus_days = set(db.scalars(select(FocusSession.day).where(FocusSession.user_id == user.id)))
     step_rows = db.execute(

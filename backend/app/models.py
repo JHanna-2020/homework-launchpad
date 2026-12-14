@@ -19,6 +19,10 @@ class User(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     # Minutes of homework you can realistically do per day; drives the reality check.
     daily_minutes: Mapped[int] = mapped_column(default=90, server_default="90")
+    # Shared on purpose with a friend so they can link up as accountability partners.
+    # Browser UTC offset (minutes) last seen, so a partner's "today" is theirs, not the viewer's.
+    tz_offset: Mapped[int] = mapped_column(default=0, server_default="0")
+    invite_code: Mapped[str | None] = mapped_column(String(32), unique=True, index=True, nullable=True)
 
     assignments: Mapped[list["Assignment"]] = relationship(back_populates="owner", cascade="all, delete-orphan")
 
@@ -84,3 +88,27 @@ class Commitment(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
     step: Mapped[Step | None] = relationship(back_populates="commitments")
+
+
+class Partnership(Base):
+    """One row per direction: (a, b) and (b, a) both exist once two people are linked."""
+
+    __tablename__ = "partnerships"
+    __table_args__ = (UniqueConstraint("user_id", "partner_id", name="uq_partnership_pair"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    partner_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class Cheer(Base):
+    """A small encouragement from one partner to another. One per sender, recipient and day."""
+
+    __tablename__ = "cheers"
+    __table_args__ = (UniqueConstraint("from_id", "to_id", "day", name="uq_cheer_per_day"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    from_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    to_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    day: Mapped[date] = mapped_column(Date)

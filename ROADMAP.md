@@ -23,7 +23,7 @@ About 4 hours a week. Check items off as they ship.
 - [ ] Use it for your own spring classes
 
 ## Step 3: Accountability and polish (weeks 7-9)
-- [ ] Invite a friend who sees whether you hit your sessions
+- [x] Accountability partners: invite code, see streak and whether they did their one thing (never their work), cheers
 - [ ] Email reminders (background jobs)
 - [ ] Google Calendar sync (optional, cut if short on time)
 - [ ] 3-5 classmates try it; write down what they say

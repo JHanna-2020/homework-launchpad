@@ -75,3 +75,7 @@ button.big { width: 100%; padding: 16px; font-size: 1.05rem; margin: 12px 0 0; }
 .one-thing.kept { border-left-color: var(--ok); background: #f3fbf5; }
 .one-thing .thing { font-size: 1.15rem; font-weight: 600; margin: 0; }
 .one-thing select { flex: 1; min-width: 0; padding: 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; background: #fff; }
+.invite { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: var(--accent-soft); padding: 10px 12px; border-radius: 8px; }
+.invite b { letter-spacing: .12em; font-size: 1.1rem; }
+.cheered { margin: 0; background: #fff6e0; padding: 8px 12px; border-radius: 8px; }
+.partner { flex-wrap: wrap; }

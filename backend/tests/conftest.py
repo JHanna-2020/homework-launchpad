@@ -11,6 +11,9 @@ from app.main import app
 
 @pytest.fixture()
 def client():
+    from app import social
+
+    social.limiter.reset()
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
     with TestClient(app) as c:
