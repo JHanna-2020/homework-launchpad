@@ -109,7 +109,7 @@ export default function FriendsPanel({ onClose }: { onClose: () => void }) {
               <div className="meta">
                 <span className="pill">{p.streak} day streak</span>
                 <span className="pill">{p.today_minutes} min today</span>
-                <span className="pill">{p.steps_done} steps done</span>
+                <span className="pill">{p.steps_done} {p.steps_done === 1 ? "step" : "steps"} done</span>
               </div>
               <small className="muted">{STATUS[p.one_thing]}</small>
             </div>
