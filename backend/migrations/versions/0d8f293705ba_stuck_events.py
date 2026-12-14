@@ -1,7 +1,7 @@
 """stuck events
 
 Revision ID: 0d8f293705ba
-Revises: 4b1a672404ea
+Revises: e333855216e1
 Create Date: 2026-12-14 06:44:39.352823
 
 """
@@ -13,7 +13,7 @@ import sqlalchemy as sa
 
 # revision identifiers, used by Alembic.
 revision: str = '0d8f293705ba'
-down_revision: Union[str, None] = '4b1a672404ea'
+down_revision: Union[str, None] = 'e333855216e1'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

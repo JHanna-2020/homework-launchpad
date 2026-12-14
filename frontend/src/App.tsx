@@ -1,12 +1,16 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import {
   Assignment,
+  Commitment,
   RealityReport,
+  Settings,
   Stats,
   StuckInsights as StuckData,
   getStuckInsights,
   createAssignment,
+  getCommitment,
   getReality,
+  getSettings,
   getStats,
   hasToken,
   listAssignments,
@@ -17,16 +21,22 @@ import AssignmentCard from "./components/AssignmentCard";
 import AuthForm from "./components/AuthForm";
 import FocusTimer from "./components/FocusTimer";
 import StuckInsights from "./components/StuckInsights";
+import FriendsPanel from "./components/FriendsPanel";
+import OneThing from "./components/OneThing";
+import SettingsPanel from "./components/SettingsPanel";
+import ReviewPanel from "./components/ReviewPanel";
 import TodayPlan from "./components/TodayPlan";
 
-// How much homework time you can realistically give a day. Make this a setting later.
-const DAILY_MINUTES = 90;
+type Panel = "settings" | "friends" | null;
 
-function Dashboard({ onLogout }: { onLogout: () => void }) {
+function Dashboard({ onLogout, panel, onClosePanel }: { onLogout: () => void; panel: Panel; onClosePanel: () => void }) {
   const [items, setItems] = useState<Assignment[] | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);
+  const [showWeek, setShowWeek] = useState(false);
   const [reality, setReality] = useState<RealityReport | null>(null);
   const [stuckData, setStuckData] = useState<StuckData | null>(null);
+  const [commitment, setCommitment] = useState<Commitment | null>(null);
+  const [settings, setSettings] = useState<Settings | null>(null);
   const [error, setError] = useState("");
   const [title, setTitle] = useState("");
   const [course, setCourse] = useState("");
@@ -35,11 +45,20 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
 
   const reload = useCallback(async () => {
     try {
-      const [list, s, r, st] = await Promise.all([listAssignments(), getStats(), getReality(DAILY_MINUTES), getStuckInsights().catch(() => null)]);
+      const [list, s, r, c, loadedSettings, st] = await Promise.all([
+        listAssignments(),
+        getStats(),
+        getReality(),
+        getCommitment(),
+        getSettings(),
+        getStuckInsights().catch(() => null),
+      ]);
       setStuckData(st);
       setItems(list);
       setStats(s);
       setReality(r);
+      setCommitment(c);
+      setSettings(loadedSettings);
     } catch (err) {
       setError((err as Error).message);
       if (!hasToken()) onLogout();
@@ -50,12 +69,23 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
     reload();
   }, [reload]);
 
+  // Coming back to the tab (e.g. after midnight) refreshes "today" and today's plan.
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === "visible") reload();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [reload]);
+
+
   const replace = (a: Assignment) => {
     setItems((cur) => cur && cur.map((x) => (x.id === a.id ? a : x)));
-    Promise.all([getStats(), getReality(DAILY_MINUTES), getStuckInsights().catch(() => null)])
-      .then(([s, r, st]) => {
+    Promise.all([getStats(), getReality(), getCommitment(), getStuckInsights().catch(() => null)])
+      .then(([s, r, c, st]) => {
         setStats(s);
         setReality(r);
+        setCommitment(c);
         setStuckData(st);
       })
       .catch(() => {});
@@ -106,6 +136,20 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
 
   return (
     <>
+      {panel === "settings" && settings !== null && (
+        <SettingsPanel
+          settings={settings}
+          onSaved={(saved) => {
+            const budgetChanged = saved.daily_minutes !== settings.daily_minutes;
+            setSettings(saved);
+            if (budgetChanged) getReality().then(setReality).catch((e: Error) => setError(e.message));
+          }}
+          onClose={onClosePanel}
+        />
+      )}
+
+      {panel === "friends" && <FriendsPanel onClose={onClosePanel} />}
+
       {stats && (
         <div className="stats">
           <div>
@@ -135,6 +179,25 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
       {stats && stats.calibration_samples < 3 && (
         <p className="calibration">Finish a few steps and log how long they took. The reality check learns your real pace.</p>
       )}
+      {stats && (
+        <button className="link week-link" aria-expanded={showWeek} onClick={() => setShowWeek((v) => !v)}>
+          {showWeek ? "Hide your week" : "See your week"}
+        </button>
+      )}
+      {showWeek && <ReviewPanel onClose={() => setShowWeek(false)} />}
+
+      <OneThing
+        commitment={commitment}
+        items={items ?? []}
+        kept={stats?.commitments_kept ?? 0}
+        made={stats?.commitments_made ?? 0}
+        onChange={(c) => {
+          setCommitment(c);
+          getStats().then(setStats).catch(() => {});
+        }}
+        onStart={(label, assignmentId, stepId) => setTimer({ label, assignmentId, stepId })}
+        onError={setError}
+      />
 
       <button className="big" onClick={startMostUrgent}>
         I don't know where to start. Give me 10 minutes.
@@ -182,6 +245,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
 
 export default function App() {
   const [authed, setAuthed] = useState(hasToken());
+  const [panel, setPanel] = useState<Panel>(null);
   const handleLogout = useCallback(() => setAuthed(false), []);
 
   return (
@@ -189,18 +253,27 @@ export default function App() {
       <header>
         <h1>Homework Launchpad</h1>
         {authed && (
-          <button
-            className="link"
-            onClick={() => {
-              logout();
-              setAuthed(false);
-            }}
-          >
-            Log out
-          </button>
+          <div>
+            <button className="link" onClick={() => setPanel((p) => (p === "friends" ? null : "friends"))}>
+              Friends
+            </button>
+            <button className="link" onClick={() => setPanel((p) => (p === "settings" ? null : "settings"))}>
+              Settings
+            </button>
+            <button
+              className="link"
+              onClick={() => {
+                logout();
+                setPanel(null);
+                setAuthed(false);
+              }}
+            >
+              Log out
+            </button>
+          </div>
         )}
       </header>
-      {authed ? <Dashboard onLogout={handleLogout} /> : <AuthForm onDone={() => setAuthed(true)} />}
+      {authed ? <Dashboard onLogout={handleLogout} panel={panel} onClosePanel={() => setPanel(null)} /> : <AuthForm onDone={() => setAuthed(true)} />}
     </main>
   );
 }

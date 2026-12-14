@@ -1,4 +1,5 @@
-const BASE = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
+// Dev: the API runs on :8000. Production: the API serves this app, so use the same origin.
+const BASE = import.meta.env.VITE_API_URL ?? (import.meta.env.DEV ? "http://localhost:8000" : "");
 
 export type Step = {
   id: number;
@@ -29,6 +30,8 @@ export type Stats = {
   steps_done: number;
   estimate_factor: number;
   calibration_samples: number;
+  commitments_made: number;
+  commitments_kept: number;
 };
 
 export type Reality = {
@@ -102,7 +105,7 @@ export const setEstimate = (id: number, estimate_minutes: number) =>
 export const removeStep = (id: number) => request<Assignment>(`/steps/${id}`, send("DELETE"));
 export const logFocus = (minutes: number, assignment_id: number | null, step_id: number | null = null) =>
   request<{ ok: boolean }>("/focus-sessions", send("POST", { minutes, assignment_id, step_id }));
-export const getReality = (dailyMinutes: number) => request<RealityReport>(`/reality?daily_minutes=${dailyMinutes}`);
+export const getReality = () => request<RealityReport>("/reality");
 export const getStats = () => request<Stats>("/stats");
 
 export type StuckReason = "too_big" | "unclear" | "dreading" | "tired" | "distracted";
@@ -117,3 +120,49 @@ export type StuckInsights = { total: number; by_reason: Record<StuckReason, numb
 export const reportStuck = (stepId: number, reason: StuckReason) =>
   request<{ message: string; assignment: Assignment }>(`/steps/${stepId}/stuck`, send("POST", { reason }));
 export const getStuckInsights = () => request<StuckInsights>("/stuck/insights");
+
+export type ReviewWeek = { minutes: number; steps_done: number; active_days: number; promises_made: number; promises_kept: number };
+export type Review = {
+  days: { day: string; minutes: number; steps_done: number }[];
+  this_week: ReviewWeek;
+  last_week: ReviewWeek;
+  estimate_factor: number;
+  calibration_samples: number;
+};
+export const getReview = () => request<Review>("/review");
+
+export const exportData = () => request<unknown>("/export");
+
+export type Settings = { daily_minutes: number; display_name: string };
+export const getSettings = () => request<Settings>("/settings");
+export const saveSettings = (patch: Partial<Settings>) => request<Settings>("/settings", send("PUT", patch));
+
+export type Commitment = {
+  day: string;
+  step_id: number;
+  text: string;
+  assignment_id: number;
+  assignment_title: string;
+  done: boolean;
+};
+export const getCommitment = () => request<Commitment | null>("/commitment");
+export const commitTo = (step_id: number) => request<Commitment>("/commitment", send("PUT", { step_id }));
+
+export type Partner = {
+  user_id: number;
+  name: string;
+  streak: number;
+  today_minutes: number;
+  steps_done: number;
+  one_thing: "none" | "pending" | "kept";
+  cheered_today: boolean;
+};
+export type Cheers = { count_today: number; from_names: string[] };
+
+export const getInvite = () => request<{ code: string }>("/invite");
+export const regenerateInvite = () => request<{ code: string }>("/invite/regenerate", send("POST"));
+export const listPartners = () => request<Partner[]>("/partners");
+export const addPartner = (code: string) => request<Partner>("/partners", send("POST", { code }));
+export const removePartner = (id: number) => request<void>(`/partners/${id}`, send("DELETE"));
+export const cheerPartner = (id: number) => request<{ ok: boolean }>(`/partners/${id}/cheer`, send("POST"));
+export const getCheers = () => request<Cheers>("/cheers");

@@ -1,3 +1,4 @@
+import unicodedata
 from datetime import date, datetime, timezone
 from typing import Annotated, Literal
 
@@ -58,6 +59,19 @@ class FocusCreate(BaseModel):
     minutes: int = Field(ge=1, le=180)
 
 
+class CommitmentCreate(BaseModel):
+    step_id: int
+
+
+class CommitmentOut(BaseModel):
+    day: date
+    step_id: int
+    text: str
+    assignment_id: int
+    assignment_title: str
+    done: bool
+
+
 class Stats(BaseModel):
     streak: int
     today_minutes: int
@@ -65,6 +79,30 @@ class Stats(BaseModel):
     steps_done: int
     estimate_factor: float = 1.0
     calibration_samples: int = 0
+    commitments_made: int = 0
+    commitments_kept: int = 0
+
+
+class ReviewDay(BaseModel):
+    day: date
+    minutes: int
+    steps_done: int
+
+
+class ReviewWeek(BaseModel):
+    minutes: int
+    steps_done: int
+    active_days: int
+    promises_made: int
+    promises_kept: int
+
+
+class ReviewOut(BaseModel):
+    days: list[ReviewDay]
+    this_week: ReviewWeek
+    last_week: ReviewWeek
+    estimate_factor: float
+    calibration_samples: int
 
 
 class RealityOut(BaseModel):
@@ -116,3 +154,62 @@ class StuckInsights(BaseModel):
     by_reason: dict[str, int]
     top_reason: str | None
     tip: str
+
+
+_KEEP_FORMAT = "\u200c\u200d\u200e\u200f"  # ZWNJ, ZWJ, LRM, RLM
+_INVISIBLE_FILLERS = "\u2800\u3164\u115f\u1160\uffa0\u180e\u034f\u17b4\u17b5"
+
+
+class Settings(BaseModel):
+    """What the settings screen shows. display_name is the name partners see."""
+
+    daily_minutes: int
+    display_name: str
+
+
+class SettingsUpdate(BaseModel):
+    """Send only what you want to change. An empty display_name goes back to the default."""
+
+    daily_minutes: int | None = Field(None, ge=15, le=720)
+    display_name: str | None = Field(None, max_length=200)
+
+    @field_validator("display_name")
+    @classmethod
+    def _clean_name(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        # Drop control characters and invisible fillers, but keep ZWNJ/ZWJ (U+200C/D): real names
+        # (Persian, Indic scripts) and emoji sequences need them. Collapse runs of spaces.
+        v = "".join(" " if unicodedata.category(ch) == "Cc" else ch for ch in v)  # tabs/newlines act as spaces
+        v = "".join(
+            ch for ch in v if (unicodedata.category(ch) != "Cf" or ch in _KEEP_FORMAT) and ch not in _INVISIBLE_FILLERS
+        )
+        v = " ".join(v.split())
+        if v and not any(ch.isalnum() for ch in v):
+            raise ValueError("Name needs at least one letter or number")
+        if len(v) > 24:
+            raise ValueError("Name can be at most 24 characters")
+        return v
+
+
+class InviteOut(BaseModel):
+    code: str
+
+
+class PartnerAdd(BaseModel):
+    code: str = Field(min_length=4, max_length=32)
+
+
+class PartnerOut(BaseModel):
+    user_id: int
+    name: str
+    streak: int
+    today_minutes: int
+    steps_done: int
+    one_thing: str  # none | pending | kept
+    cheered_today: bool
+
+
+class CheersOut(BaseModel):
+    count_today: int
+    from_names: list[str]

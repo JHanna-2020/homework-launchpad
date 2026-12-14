@@ -20,6 +20,8 @@ A web app for students who put things off. Instead of a list of due dates, it tu
 
   ![Hardware lab breakdown](docs/screenshots/hardware-lab.png)
 - **Backward planning.** Steps are spread from today so the last one lands the day before the due date. A "Today's plan" list collects what's due now across all classes.
+- **One thing a day.** Each day you pick the single step you'll do. Finishing it counts as a win even if nothing else happens, and the app tracks how many daily promises you've kept.
+- **Accountability partners.** Link up with a friend using an invite code. You see each other's streak, focus time and whether you did your one thing, and you can send a cheer. Partners never see assignments, courses, step text or notes (tested).
 - **Just start.** A 10-minute timer tied to a step. Time worked is logged to the step and feeds your pace factor and your streak.
 
 ## Run it
@@ -66,4 +68,4 @@ CI runs both on every pull request.
 - Generic "if-then" planning prompts aren't included: [one study of 177 undergraduates](https://pmc.ncbi.nlm.nih.gov/articles/PMC5608091) found that SMART goals and implementation intentions didn't significantly reduce academic procrastination. Starting small and being honest about time are the bets this app makes instead.
 - Streaks count a day if you either log focus time or finish a step, and an idle *today* doesn't break a streak that's still alive.
 
-See [ROADMAP.md](ROADMAP.md) for what's next and [DEPLOY.md](DEPLOY.md) for free hosting.
+See [ROADMAP.md](ROADMAP.md) for what's next and [DEPLOY.md](DEPLOY.md) for free one-service hosting (Render + Neon).
