@@ -453,7 +453,7 @@ def put_settings(body: schemas.SettingsUpdate, user: User = Depends(current_user
     if body.daily_minutes is not None:
         user.daily_minutes = body.daily_minutes
     if body.display_name is not None:
-        user.display_name = " ".join(body.display_name.split()) or None
+        user.display_name = body.display_name or None
     db.commit()
     return _settings_out(user)
 

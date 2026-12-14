@@ -1,6 +1,7 @@
+import unicodedata
 from datetime import date, datetime
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 
 class Credentials(BaseModel):
@@ -121,7 +122,19 @@ class SettingsUpdate(BaseModel):
     """Send only what you want to change. An empty display_name goes back to the default."""
 
     daily_minutes: int | None = Field(None, ge=15, le=720)
-    display_name: str | None = Field(None, max_length=24)
+    display_name: str | None = None
+
+    @field_validator("display_name")
+    @classmethod
+    def _clean_name(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        # Drop control and invisible format characters (zero-width space etc.), collapse spaces.
+        v = "".join(ch for ch in v if unicodedata.category(ch) not in ("Cc", "Cf") and ch != "\u2800")
+        v = " ".join(v.split())
+        if len(v) > 24:
+            raise ValueError("Name can be at most 24 characters")
+        return v
 
 
 class InviteOut(BaseModel):

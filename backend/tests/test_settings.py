@@ -55,3 +55,11 @@ def test_partner_sees_chosen_display_name(client, headers):
     code = client.get("/invite", headers=h2).json()["code"]
     assert client.post("/partners", json={"code": code}, headers=headers).status_code in (200, 201)
     assert [p["name"] for p in client.get("/partners", headers=headers).json()] == ["Sam"]
+
+
+def test_display_name_ignores_invisible_characters_and_measures_after_cleanup(client, headers):
+    default = client.get("/settings", headers=headers).json()["display_name"]
+    for blank in ("\u200b", "\u2800", "\u200b  \u2800"):
+        assert client.put("/settings", json={"display_name": blank}, headers=headers).json()["display_name"] == default
+    padded = "  " + "x" * 24 + "   "
+    assert client.put("/settings", json={"display_name": padded}, headers=headers).json()["display_name"] == "x" * 24

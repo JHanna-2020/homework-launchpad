@@ -26,6 +26,7 @@ export default function SettingsPanel({ settings, onSaved, onClose }: Props) {
     const previous = value;
     setValue(minutes);
     setError("");
+    setNameSaved(false);
     try {
       onSaved(await saveSettings({ daily_minutes: minutes }));
     } catch (err) {
@@ -44,6 +45,7 @@ export default function SettingsPanel({ settings, onSaved, onClose }: Props) {
       setNameSaved(true);
       onSaved(saved);
     } catch (err) {
+      setNameSaved(false);
       setError((err as Error).message);
     }
   }
@@ -76,7 +78,7 @@ export default function SettingsPanel({ settings, onSaved, onClose }: Props) {
             }}
           />
         </label>
-        <button className="secondary" type="submit" disabled={name.trim() === settings.display_name}>
+        <button className="secondary" type="submit" disabled={name.split(/\s+/).filter(Boolean).join(" ") === settings.display_name}>
           Save name
         </button>
       </form>
