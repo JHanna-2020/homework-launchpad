@@ -1,7 +1,7 @@
 import os
 from collections import Counter
 from contextvars import ContextVar
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from urllib.parse import parse_qs
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Response, status
@@ -587,6 +587,48 @@ def weekly_review(tz_offset: int = TzOffset, user: User = Depends(current_user),
     factor, samples = _calibration(db, user)
     summary = week_summary(today, focus, steps, promises)
     return schemas.ReviewOut(**summary, estimate_factor=factor, calibration_samples=samples)
+
+
+@app.get("/export")
+def export_data(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Everything you've entered, as JSON you can keep. Never includes password, invite code or partners."""
+    assignments = db.scalars(
+        select(Assignment).where(Assignment.user_id == user.id).options(selectinload(Assignment.steps)).order_by(Assignment.id)
+    ).all()
+    sessions = db.scalars(select(FocusSession).where(FocusSession.user_id == user.id).order_by(FocusSession.id)).all()
+    promises = db.scalars(
+        select(Commitment).where(Commitment.user_id == user.id).options(selectinload(Commitment.step)).order_by(Commitment.day)
+    ).all()
+    return {
+        "exported_at": datetime.now(timezone.utc).isoformat(),
+        "account": {"email": user.email, "display_name": social.display_name(user), "daily_minutes": user.daily_minutes},
+        "assignments": [
+            {
+                "title": a.title,
+                "course": a.course,
+                "notes": a.notes,
+                "due_at": a.due_at.isoformat() if a.due_at else None,
+                "done": a.done,
+                "created_at": a.created_at.isoformat(),
+                "steps": [
+                    {
+                        "text": st.text,
+                        "done": st.done,
+                        "planned_for": st.planned_for.isoformat() if st.planned_for else None,
+                        "completed_on": st.completed_on.isoformat() if st.completed_on else None,
+                        "estimate_minutes": st.estimate_minutes,
+                        "actual_minutes": st.actual_minutes,
+                    }
+                    for st in sorted(a.steps, key=lambda x: (x.position, x.id))
+                ],
+            }
+            for a in assignments
+        ],
+        "focus_sessions": [{"day": f.day.isoformat(), "minutes": f.minutes} for f in sessions],
+        "daily_promises": [
+            {"day": c.day.isoformat(), "step": c.step.text if c.step else None, "kept": is_kept(c)} for c in promises
+        ],
+    }
 
 
 mount_frontend(app)  # must stay last so it never shadows an API route

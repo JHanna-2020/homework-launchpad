@@ -118,6 +118,8 @@ export type Review = {
 };
 export const getReview = () => request<Review>("/review");
 
+export const exportData = () => request<unknown>("/export");
+
 export type Settings = { daily_minutes: number; display_name: string };
 export const getSettings = () => request<Settings>("/settings");
 export const saveSettings = (patch: Partial<Settings>) => request<Settings>("/settings", send("PUT", patch));

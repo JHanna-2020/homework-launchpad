@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useState } from "react";
-import { Settings, saveSettings } from "../api";
+import { Settings, exportData, saveSettings } from "../api";
 
 const PRESETS = [30, 45, 60, 90, 120, 180, 240];
 
@@ -50,6 +50,25 @@ export default function SettingsPanel({ settings, onSaved, onClose }: Props) {
     }
   }
 
+  async function download() {
+    setError("");
+    try {
+      const blob = new Blob([JSON.stringify(await exportData(), null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      const d = new Date();
+      const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      a.download = `homework-launchpad-${day}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }
+
   return (
     <section className="card">
       <h2>Settings</h2>
@@ -83,6 +102,10 @@ export default function SettingsPanel({ settings, onSaved, onClose }: Props) {
         </button>
       </form>
       {nameSaved && <p className="muted small-print" role="status">Saved. Partners see you as {settings.display_name}.</p>}
+      <div>
+        <button className="secondary" onClick={download}>Download my data</button>
+        <p className="muted small-print">Your assignments, steps, focus time and promises as a JSON file. It never includes your password or your friends.</p>
+      </div>
       {error && <p className="error">{error}</p>}
       <button className="secondary" onClick={onClose}>
         Done
