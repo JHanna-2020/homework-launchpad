@@ -1,5 +1,6 @@
 import os
 from contextvars import ContextVar
+from urllib.parse import parse_qs
 from datetime import date
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Response, status
@@ -40,7 +41,7 @@ class TzSentMiddleware:
 
     async def __call__(self, scope, receive, send):
         if scope["type"] == "http":
-            tz_was_sent.set(b"tz_offset=" in scope.get("query_string", b""))
+            tz_was_sent.set("tz_offset" in parse_qs(scope.get("query_string", b"").decode("latin-1")))
         await self.app(scope, receive, send)
 
 
@@ -374,7 +375,9 @@ def add_partner(
     user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ):
-    """Link up using a friend's invite code. The friend shared it on purpose, so this links both ways."""
+    """Link up using a friend's invite code. The friend shared it on purpose, so this links both ways.
+
+    The code is single-use: their next /invite shows a new one."""
     if social.limiter.blocked(user.id):
         raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many wrong codes. Try again in an hour.")
     other = db.scalar(select(User).where(User.invite_code == body.code.strip().upper()))
@@ -386,6 +389,8 @@ def add_partner(
     if social.are_partners(db, user.id, other.id):
         raise HTTPException(status.HTTP_409_CONFLICT, "You're already partners")
     db.add_all([Partnership(user_id=user.id, partner_id=other.id), Partnership(user_id=other.id, partner_id=user.id)])
+    # A code works once: using it retires it, so a forwarded code can't link a second person.
+    social.assign_invite_code(db, other, commit=False)
     try:
         db.commit()
     except IntegrityError:  # both sides linked at the same moment
@@ -430,7 +435,7 @@ def remove_partner(partner_id: int, user: User = Depends(current_user), db: Sess
     ):
         db.delete(row)
     # Their copy of your invite code must stop working, or they could simply link again.
-    social.assign_invite_code(db, user)
+    social.assign_invite_code(db, user, commit=False)
     # A removed partner's cheers go with the link.
     for cheer in db.scalars(
         select(Cheer).where(
