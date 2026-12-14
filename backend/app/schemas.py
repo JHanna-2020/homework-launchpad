@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
@@ -28,6 +28,60 @@ class AssignmentUpdate(BaseModel):
     done: bool | None = None
 
 
+class StepOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    position: int
+    text: str
+    planned_for: date | None
+    done: bool
+    estimate_minutes: int
+    actual_minutes: int | None
+
+
+class StepCreate(BaseModel):
+    text: str = Field(min_length=1, max_length=300)
+
+
+class StepUpdate(BaseModel):
+    text: str | None = Field(default=None, min_length=1, max_length=300)
+    done: bool | None = None
+    estimate_minutes: int | None = Field(default=None, ge=1, le=600)
+    actual_minutes: int | None = Field(default=None, ge=1, le=1000)
+
+
+class FocusCreate(BaseModel):
+    assignment_id: int | None = None
+    step_id: int | None = None
+    minutes: int = Field(ge=1, le=180)
+
+
+class Stats(BaseModel):
+    streak: int
+    today_minutes: int
+    total_minutes: int
+    steps_done: int
+    estimate_factor: float = 1.0
+    calibration_samples: int = 0
+
+
+class RealityOut(BaseModel):
+    verdict: str
+    remaining_minutes: int
+    adjusted_minutes: int
+    days_left: int
+    start_by: date | None
+    message: str
+
+
+class RealityReport(BaseModel):
+    estimate_factor: float
+    calibration_samples: int
+    daily_minutes: int
+    assignments: dict[int, RealityOut]
+
+
 class AssignmentOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -38,3 +92,4 @@ class AssignmentOut(BaseModel):
     due_at: datetime | None
     done: bool
     created_at: datetime
+    steps: list[StepOut] = []

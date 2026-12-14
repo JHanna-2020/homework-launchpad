@@ -8,14 +8,16 @@ About 4 hours a week. Check items off as they ship.
 - [x] Docker Compose with Postgres
 - [x] Backend tests
 - [ ] Deploy to a free host and put the live URL in the README
-- [ ] Add GitHub Actions CI (tests + frontend build)
+- [x] Add GitHub Actions CI (tests + frontend build)
 
 ## Step 2: Core loop (weeks 3-6)
-- [ ] Alembic migrations (replace create_all)
-- [ ] "Break this into small steps" button using the Claude API
-- [ ] Backward-planned work sessions from the due date
-- [ ] 10-minute "just start" timer
-- [ ] Daily check-in and streak
+- [x] Alembic migrations (replace create_all)
+- [x] "Break this into small steps" (rule-based templates, free to run; an AI version can plug in later)
+- [x] Backward-planned schedule: steps spread so the last lands the day before the due date
+- [x] 10-minute "just start" timer
+- [x] Streak (focus sessions or finished steps count)
+- [x] **Reality check**: per-step estimates vs. real time, personal pace factor, "will this fit?" verdict
+- [ ] Daily check-in prompt
 - [ ] Use it for your own spring classes
 
 ## Step 3: Accountability and polish (weeks 7-9)
