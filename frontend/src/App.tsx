@@ -20,6 +20,7 @@ import {
 import AssignmentCard from "./components/AssignmentCard";
 import AuthForm from "./components/AuthForm";
 import FocusTimer from "./components/FocusTimer";
+import PasteList from "./components/PasteList";
 import StuckInsights from "./components/StuckInsights";
 import FriendsPanel from "./components/FriendsPanel";
 import OneThing from "./components/OneThing";
@@ -213,6 +214,7 @@ function Dashboard({ onLogout, panel, onClosePanel }: { onLogout: () => void; pa
         <input type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} aria-label="Due date" />
         <button type="submit">Add</button>
       </form>
+      <PasteList onAdded={reload} />
       {error && <p className="error">{error}</p>}
 
       {items === null ? (

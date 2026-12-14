@@ -30,6 +30,10 @@ class AssignmentCreate(BaseModel):
     due_at: datetime | None = None
 
 
+class ImportRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=8000)
+
+
 class AssignmentUpdate(BaseModel):
     title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)] | None = None
     course: str | None = Field(default=None, max_length=100)
