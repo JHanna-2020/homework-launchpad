@@ -84,3 +84,58 @@ def test_partners_endpoints_require_auth(client):
     assert client.get("/partners").status_code == 401
     assert client.get("/invite").status_code == 401
     assert client.get("/cheers").status_code == 401
+
+
+def test_regenerating_a_code_invalidates_the_old_one(client, headers):
+    h2 = second_user(client)
+    old = client.get("/invite", headers=h2).json()["code"]
+    new = client.post("/invite/regenerate", headers=h2).json()["code"]
+    assert new != old and client.get("/invite", headers=h2).json()["code"] == new
+    assert client.post("/partners", json={"code": old}, headers=headers).status_code == 404
+    assert client.post("/partners", json={"code": new}, headers=headers).status_code == 201
+
+
+def test_regenerating_keeps_existing_partners(client, headers):
+    h2, _ = link(client, headers)
+    client.post("/invite/regenerate", headers=h2)
+    assert len(client.get("/partners", headers=headers).json()) == 1
+
+
+def test_too_many_wrong_codes_are_rate_limited(client, headers):
+    for i in range(10):
+        assert client.post("/partners", json={"code": f"WRONG{i:03d}"}, headers=headers).status_code == 404
+    assert client.post("/partners", json={"code": "WRONG999"}, headers=headers).status_code == 429
+    good = client.get("/invite", headers=second_user(client)).json()["code"]
+    assert client.post("/partners", json={"code": good}, headers=headers).status_code == 429  # even a right code waits
+
+
+def test_rate_limit_is_per_user(client, headers):
+    for i in range(10):
+        client.post("/partners", json={"code": f"WRONG{i:03d}"}, headers=headers)
+    h2 = second_user(client)
+    assert client.post("/partners", json={"code": "WRONGXYZ"}, headers=h2).status_code == 404
+
+
+def test_limiter_window_expires():
+    from app.social import AttemptLimiter
+
+    lim = AttemptLimiter(max_failures=2, window_seconds=0)
+    lim.record_failure(1)
+    lim.record_failure(1)
+    assert lim.blocked(1) is False  # zero-second window: everything has already expired
+
+
+def test_partner_day_uses_the_partners_own_timezone(client, headers):
+    h2, _ = link(client, headers)
+    client.get("/stats?tz_offset=840", headers=h2)  # sam is in UTC+14
+    client.post("/focus-sessions?tz_offset=840", json={"minutes": 25}, headers=h2)
+    seen = client.get("/partners?tz_offset=-720", headers=headers).json()[0]  # alex in UTC-12
+    assert seen["today_minutes"] == 25 and seen["streak"] == 1
+
+
+def test_cheers_land_on_the_recipients_day(client, headers):
+    h2, partner = link(client, headers)
+    client.get("/cheers?tz_offset=840", headers=h2)  # sam is far ahead of alex
+    client.post(f"/partners/{partner['user_id']}/cheer?tz_offset=-720", headers=headers)
+    assert client.get("/cheers?tz_offset=840", headers=h2).json()["count_today"] == 1
+    assert client.get("/partners?tz_offset=-720", headers=headers).json()[0]["cheered_today"] is True

@@ -15,8 +15,10 @@ def test_migrations_match_models(tmp_path):
     url = f"sqlite:///{tmp_path / 'm.db'}"
     env = {**os.environ, "DATABASE_URL": url}
     subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], cwd=BACKEND, env=env, check=True)
-    tables = set(inspect(create_engine(url)).get_table_names())
-    assert set(Base.metadata.tables) <= tables
+    inspector = inspect(create_engine(url))
+    assert set(Base.metadata.tables) <= set(inspector.get_table_names())
+    for name, table in Base.metadata.tables.items():  # columns too, not just tables
+        assert {c.name for c in table.columns} == {c["name"] for c in inspector.get_columns(name)}, name
 
 
 STEP_1_SCHEMA = """

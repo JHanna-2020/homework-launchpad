@@ -20,6 +20,8 @@ class User(Base):
     # Minutes of homework you can realistically do per day; drives the reality check.
     daily_minutes: Mapped[int] = mapped_column(default=90, server_default="90")
     # Shared on purpose with a friend so they can link up as accountability partners.
+    # Browser UTC offset (minutes) last seen, so a partner's "today" is theirs, not the viewer's.
+    tz_offset: Mapped[int] = mapped_column(default=0, server_default="0")
     invite_code: Mapped[str | None] = mapped_column(String(32), unique=True, index=True, nullable=True)
 
     assignments: Mapped[list["Assignment"]] = relationship(back_populates="owner", cascade="all, delete-orphan")

@@ -135,6 +135,7 @@ export type Partner = {
 export type Cheers = { count_today: number; from_names: string[] };
 
 export const getInvite = () => request<{ code: string }>("/invite");
+export const regenerateInvite = () => request<{ code: string }>("/invite/regenerate", send("POST"));
 export const listPartners = () => request<Partner[]>("/partners");
 export const addPartner = (code: string) => request<Partner>("/partners", send("POST", { code }));
 export const removePartner = (id: number) => request<void>(`/partners/${id}`, send("DELETE"));

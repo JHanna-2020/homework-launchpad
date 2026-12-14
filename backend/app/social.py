@@ -6,7 +6,8 @@ They never see assignment titles, courses, due dates, notes or step text.
 """
 
 import secrets
-from datetime import date
+import time
+from datetime import date, timedelta
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -24,15 +25,46 @@ def new_invite_code() -> str:
     return secrets.token_urlsafe(6).replace("_", "x").replace("-", "y")[:8].upper()
 
 
+def assign_invite_code(db: Session, user: User) -> str:
+    """Give the user a fresh unique code (replacing any old one, which stops working)."""
+    for _ in range(20):
+        code = new_invite_code()
+        if not db.scalar(select(User.id).where(User.invite_code == code)):
+            user.invite_code = code
+            db.commit()
+            return code
+    raise RuntimeError("could not generate a unique invite code")
+
+
 def ensure_invite_code(db: Session, user: User) -> str:
-    if not user.invite_code:
-        for _ in range(5):
-            code = new_invite_code()
-            if not db.scalar(select(User.id).where(User.invite_code == code)):
-                user.invite_code = code
-                db.commit()
-                break
-    return user.invite_code
+    return user.invite_code or assign_invite_code(db, user)
+
+
+class AttemptLimiter:
+    """Allow only a few bad invite codes per user per window. In memory, so per server process."""
+
+    def __init__(self, max_failures: int = 10, window_seconds: int = 3600) -> None:
+        self.max_failures = max_failures
+        self.window = window_seconds
+        self._failures: dict[int, list[float]] = {}
+
+    def _recent(self, user_id: int) -> list[float]:
+        cutoff = time.monotonic() - self.window
+        recent = [t for t in self._failures.get(user_id, []) if t > cutoff]
+        self._failures[user_id] = recent
+        return recent
+
+    def blocked(self, user_id: int) -> bool:
+        return len(self._recent(user_id)) >= self.max_failures
+
+    def record_failure(self, user_id: int) -> None:
+        self._recent(user_id).append(time.monotonic())
+
+    def reset(self) -> None:
+        self._failures.clear()
+
+
+limiter = AttemptLimiter()
 
 
 def are_partners(db: Session, a: int, b: int) -> bool:
@@ -41,12 +73,18 @@ def are_partners(db: Session, a: int, b: int) -> bool:
 
 def activity(db: Session, user_id: int, today: date) -> tuple[int, int, int]:
     """(streak, minutes focused today, steps finished) for a user."""
-    focus_days = set(db.scalars(select(FocusSession.day).where(FocusSession.user_id == user_id)))
+    # A streak only needs the recent past, so don't load a user's whole history.
+    since = today - timedelta(days=366)
+    focus_days = set(db.scalars(select(FocusSession.day).where(FocusSession.user_id == user_id, FocusSession.day >= since)))
     step_days = set(
         db.scalars(
             select(Step.completed_on)
             .join(Assignment)
-            .where(Assignment.user_id == user_id, Step.done.is_(True), Step.completed_on.is_not(None))
+            .where(Assignment.user_id == user_id,
+                Step.done.is_(True),
+                Step.completed_on.is_not(None),
+                Step.completed_on >= since,
+            )
         )
     )
     today_minutes = db.scalar(

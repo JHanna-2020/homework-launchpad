@@ -330,6 +330,18 @@ def my_invite(user: User = Depends(current_user), db: Session = Depends(get_db))
     return schemas.InviteOut(code=social.ensure_invite_code(db, user))
 
 
+@app.post("/invite/regenerate", response_model=schemas.InviteOut)
+def regenerate_invite(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Replace your invite code. The old one stops working; existing partners stay linked."""
+    return schemas.InviteOut(code=social.assign_invite_code(db, user))
+
+
+def _remember_tz(db: Session, user: User, tz_offset: int) -> None:
+    if user.tz_offset != tz_offset:
+        user.tz_offset = tz_offset
+        db.commit()
+
+
 @app.post("/partners", response_model=schemas.PartnerOut, status_code=status.HTTP_201_CREATED)
 def add_partner(
     body: schemas.PartnerAdd,
@@ -338,19 +350,29 @@ def add_partner(
     db: Session = Depends(get_db),
 ):
     """Link up using a friend's invite code. The friend shared it on purpose, so this links both ways."""
+    if social.limiter.blocked(user.id):
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Too many wrong codes. Try again in an hour.")
     other = db.scalar(select(User).where(User.invite_code == body.code.strip().upper()))
     if other is None:
+        social.limiter.record_failure(user.id)
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No one has that invite code")
     if other.id == user.id:
         raise HTTPException(status.HTTP_409_CONFLICT, "That's your own code. Send it to a friend.")
     if social.are_partners(db, user.id, other.id):
         raise HTTPException(status.HTTP_409_CONFLICT, "You're already partners")
     db.add_all([Partnership(user_id=user.id, partner_id=other.id), Partnership(user_id=other.id, partner_id=user.id)])
-    db.commit()
-    return _partner_out(db, user, other, local_today(tz_offset))
+    try:
+        db.commit()
+    except IntegrityError:  # both sides linked at the same moment
+        db.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, "You're already partners")
+    _remember_tz(db, user, tz_offset)
+    return _partner_out(db, user, other)
 
 
-def _partner_out(db: Session, me: User, other: User, today: date) -> schemas.PartnerOut:
+def _partner_out(db: Session, me: User, other: User) -> schemas.PartnerOut:
+    # Everything is measured in the partner's own day, so "today" means the same thing to both of you.
+    today = local_today(other.tz_offset)
     streak_days, minutes, steps_done = social.activity(db, other.id, today)
     cheered = db.scalar(select(Cheer.id).where(Cheer.from_id == me.id, Cheer.to_id == other.id, Cheer.day == today))
     return schemas.PartnerOut(
@@ -366,9 +388,9 @@ def _partner_out(db: Session, me: User, other: User, today: date) -> schemas.Par
 
 @app.get("/partners", response_model=list[schemas.PartnerOut])
 def list_partners(tz_offset: int = TzOffset, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    today = local_today(tz_offset)
+    _remember_tz(db, user, tz_offset)
     others = db.scalars(select(User).join(Partnership, Partnership.partner_id == User.id).where(Partnership.user_id == user.id))
-    return [_partner_out(db, user, o, today) for o in others]
+    return [_partner_out(db, user, o) for o in others]
 
 
 @app.delete("/partners/{partner_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -395,18 +417,24 @@ def cheer_partner(
 ):
     if not social.are_partners(db, user.id, partner_id):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Not your partner")
-    today = local_today(tz_offset)
+    # The cheer belongs to the recipient's day, so they see it on their "today".
+    today = local_today(db.get(User, partner_id).tz_offset)
     if db.scalar(select(Cheer.id).where(Cheer.from_id == user.id, Cheer.to_id == partner_id, Cheer.day == today)):
         raise HTTPException(status.HTTP_409_CONFLICT, "You already cheered them today")
     db.add(Cheer(from_id=user.id, to_id=partner_id, day=today))
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, "You already cheered them today")
     return {"ok": True}
 
 
 @app.get("/cheers", response_model=schemas.CheersOut)
 def my_cheers(tz_offset: int = TzOffset, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    _remember_tz(db, user, tz_offset)
     senders = list(
-        db.scalars(select(User).join(Cheer, Cheer.from_id == User.id).where(Cheer.to_id == user.id, Cheer.day == local_today(tz_offset)))
+        db.scalars(select(User).join(Cheer, Cheer.from_id == User.id).where(Cheer.to_id == user.id, Cheer.day == local_today(user.tz_offset)))
     )
     return schemas.CheersOut(count_today=len(senders), from_names=[social.display_name(u) for u in senders])
 
@@ -448,6 +476,7 @@ def reality(
 
 @app.get("/stats", response_model=schemas.Stats)
 def stats(tz_offset: int = TzOffset, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    _remember_tz(db, user, tz_offset)
     today = local_today(tz_offset)
     focus_days = set(db.scalars(select(FocusSession.day).where(FocusSession.user_id == user.id)))
     step_rows = db.execute(

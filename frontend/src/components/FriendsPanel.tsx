@@ -1,5 +1,5 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
-import { Cheers, Partner, addPartner, cheerPartner, getCheers, getInvite, listPartners, removePartner } from "../api";
+import { Cheers, Partner, addPartner, cheerPartner, getCheers, getInvite, listPartners, regenerateInvite, removePartner } from "../api";
 
 const STATUS: Record<Partner["one_thing"], string> = {
   none: "Hasn't picked a one thing yet",
@@ -72,11 +72,23 @@ export default function FriendsPanel({ onClose }: { onClose: () => void }) {
         <button
           className="secondary"
           onClick={() => {
-            navigator.clipboard?.writeText(code).then(() => setCopied(true));
-            setTimeout(() => setCopied(false), 1500);
+            navigator.clipboard
+              ?.writeText(code)
+              .then(() => {
+                setCopied(true);
+                setTimeout(() => setCopied(false), 1500);
+              })
+              .catch(() => setError("Couldn't copy. Select the code and copy it by hand."));
           }}
         >
           {copied ? "Copied" : "Copy"}
+        </button>
+        <button
+          className="link"
+          title="Your current code stops working. Existing partners stay linked."
+          onClick={() => act(async () => setCode((await regenerateInvite()).code))}
+        >
+          New code
         </button>
       </div>
 
