@@ -64,15 +64,16 @@ def test_kept_means_finished_on_the_promised_day():
     assert not is_kept(promise(D, True, None))  # done but no completion date: never counts
 
 
-def test_tally_ignores_todays_open_promise_but_counts_past_misses():
+def test_tally_ignores_todays_open_promise_but_counts_past_misses_and_deleted_steps():
     promises = [
         promise(D, True, D),  # kept
         promise(date(2026, 12, 11), False),  # missed
         promise(date(2026, 12, 12), True, TODAY),  # finished late: made, not kept
         promise(TODAY, False),  # still open today: not counted
-        promise(date(2026, 12, 13), False, has_step=False),  # step deleted: not counted
+        promise(date(2026, 12, 13), False, has_step=False),  # step deleted after the day passed: made, not kept
+        promise(TODAY, False, has_step=False),  # deleted today: still not counted
     ]
-    assert tally(promises, TODAY) == (3, 1)
+    assert tally(promises, TODAY) == (4, 1)
     assert tally([promise(TODAY, True, TODAY)], TODAY) == (1, 1)  # today's kept one counts
 
 
