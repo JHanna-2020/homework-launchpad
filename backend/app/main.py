@@ -1,5 +1,6 @@
 import os
 from collections import Counter
+from contextvars import ContextVar
 from datetime import date, datetime, timedelta, timezone
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Response, status
@@ -28,6 +29,24 @@ app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["*"], a
 # The browser sends its UTC offset in minutes (positive = ahead of UTC) so "today",
 # due dates and streaks follow the user's clock instead of the server's.
 TzOffset = Query(0, ge=-840, le=840, alias="tz_offset", description="Minutes ahead of UTC")
+
+
+tz_was_sent: ContextVar[bool] = ContextVar("tz_was_sent", default=False)
+
+
+class TzSentMiddleware:
+    """Notes whether the request's query string carried tz_offset, for _remember_tz."""
+
+    def __init__(self, app) -> None:
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http":
+            tz_was_sent.set(b"tz_offset=" in scope.get("query_string", b""))
+        await self.app(scope, receive, send)
+
+
+app.add_middleware(TzSentMiddleware)
 
 
 @app.get("/health")
@@ -342,6 +361,9 @@ def regenerate_invite(user: User = Depends(current_user), db: Session = Depends(
 
 
 def _remember_tz(db: Session, user: User, tz_offset: int) -> None:
+    # Only trust an offset the client actually sent; a request that omitted it carries the default 0.
+    if not tz_was_sent.get():
+        return
     if user.tz_offset != tz_offset:
         user.tz_offset = tz_offset
         db.commit()
@@ -409,6 +431,8 @@ def remove_partner(partner_id: int, user: User = Depends(current_user), db: Sess
         )
     ):
         db.delete(row)
+    # Their copy of your invite code must stop working, or they could simply link again.
+    social.assign_invite_code(db, user)
     # A removed partner's cheers go with the link.
     for cheer in db.scalars(
         select(Cheer).where(
