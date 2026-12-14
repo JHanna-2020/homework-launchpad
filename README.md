@@ -63,6 +63,7 @@ The pull requests are stacked: each one is based on the one before it, so they h
 |---|---|---|
 | 1 | #1 | Project foundation |
 | 2 | #2 | Breakdown, planning, timer, streak, Reality check |
+| 2b | #3 | Stuck rescue (another branch; land right after #2, see below) |
 | 3 | #4 | Daily budget setting |
 | 4 | #5 | One-service free deploy (Render + Neon) |
 | 5 | #6 | Daily commitment ("one thing today") |
@@ -74,7 +75,7 @@ The pull requests are stacked: each one is based on the one before it, so they h
 
 How to do each one on GitHub:
 1. Merge the lowest open PR into `main`. Prefer **Create a merge commit**; squashing makes the next PR's diff look doubled.
-2. GitHub usually retargets the next PR to `main` by itself. If it doesn't, open it, press **Edit** by the title, and change the base branch to `main`.
+2. GitHub retargets the next PR to `main` by itself only if the merged PR's branch is deleted on merge (tick **Delete branch**). If it doesn't, open it, press **Edit** by the title, and change the base branch to `main`.
 3. Wait for the checks on that PR to go green, then merge it, and repeat.
 
 Rough edges:
