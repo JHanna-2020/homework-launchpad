@@ -5,7 +5,7 @@ from fastapi import Depends, FastAPI, HTTPException, Query, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from . import schemas
 from .auth import create_token, current_user, hash_password, verify_password
@@ -304,21 +304,20 @@ def put_commitment(
         raise HTTPException(status.HTTP_409_CONFLICT, "That step is already finished")
     today = local_today(tz_offset)
     c = _today_commitment(db, user, today)
-    if c is not None and is_kept(c):
-        raise HTTPException(status.HTTP_409_CONFLICT, "You already kept today's promise")
     if c is None:
         c = Commitment(user_id=user.id, day=today, step=step)
         db.add(c)
         try:
             db.commit()
-        except IntegrityError:  # two requests raced to create today's row; update the winner
+            return _commitment_out(c)
+        except IntegrityError:  # two requests raced to create today's row; fall through and update the winner
             db.rollback()
             c = _today_commitment(db, user, today)
-            c.step = step
-            db.commit()
-    else:
-        c.step = step  # set the relationship, not just the id: sessions don't expire on commit
-        db.commit()
+            step = _owned_step(db, user, body.step_id)
+    if is_kept(c):
+        raise HTTPException(status.HTTP_409_CONFLICT, "You already kept today's promise")
+    c.step = step  # set the relationship, not just the id: sessions don't expire on commit
+    db.commit()
     return _commitment_out(c)
 
 
@@ -372,7 +371,9 @@ def stats(tz_offset: int = TzOffset, user: User = Depends(current_user), db: Ses
         ).where(FocusSession.user_id == user.id)
     ).one()
     factor, samples = _calibration(db, user)
-    made, kept = tally(list(db.scalars(select(Commitment).where(Commitment.user_id == user.id))), today)
+    made, kept = tally(
+        list(db.scalars(select(Commitment).where(Commitment.user_id == user.id).options(selectinload(Commitment.step)))), today
+    )
     return schemas.Stats(
         commitments_made=made,
         commitments_kept=kept,
