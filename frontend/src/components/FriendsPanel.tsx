@@ -104,7 +104,7 @@ export default function FriendsPanel({ onClose }: { onClose: () => void }) {
           Link up
         </button>
       </form>
-      {error && <p className="error">{error}</p>}
+      {error && <p className="error" role="alert">{error}</p>}
 
       {partners && partners.length === 0 && <p className="muted">No partners yet. Send your code to a friend, or enter theirs.</p>}
       <ul className="list">

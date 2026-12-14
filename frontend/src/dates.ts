@@ -32,3 +32,17 @@ export function dueLabel(iso: string): { text: string; urgent: boolean } {
   if (days === 1) return { text: `Due tomorrow, ${time}`, urgent: true };
   return { text: `Due ${due.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}`, urgent: false };
 }
+
+/** Value for <input type="datetime-local"> at 11:59 pm, `days` from today. */
+export function dueInDays(days: number): string {
+  const d = today();
+  d.setDate(d.getDate() + days);
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T23:59`;
+}
+
+/** Days until the next Friday (a week away if today is Friday). */
+export function daysToFriday(): number {
+  const dow = new Date().getDay();
+  return ((5 - dow + 7) % 7) || 7;
+}

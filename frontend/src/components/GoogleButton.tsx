@@ -71,7 +71,7 @@ export default function GoogleButton({ onDone }: { onDone: () => void }) {
   return (
     <div className="google" hidden={!enabled && !error}>
       <div ref={box} />
-      {error && <p className="error">{error}</p>}
+      {error && <p className="error" role="alert">{error}</p>}
       {enabled && <p className="muted small-print">or use your email</p>}
     </div>
   );

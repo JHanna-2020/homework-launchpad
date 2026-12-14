@@ -26,7 +26,7 @@ export default function ReviewPanel({ onClose }: { onClose: () => void }) {
   if (error || !review)
     return (
       <section className="card">
-        {error ? <p className="error">{error}</p> : <p className="muted">Loading your week...</p>}
+        {error ? <p className="error" role="alert">{error}</p> : <p className="muted">Loading your week...</p>}
         <button className="secondary" onClick={onClose}>Close</button>
       </section>
     );

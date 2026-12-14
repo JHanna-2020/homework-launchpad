@@ -1,4 +1,4 @@
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import {
   Assignment,
   Commitment,
@@ -25,6 +25,7 @@ import FriendsPanel from "./components/FriendsPanel";
 import OneThing from "./components/OneThing";
 import SettingsPanel from "./components/SettingsPanel";
 import ReviewPanel from "./components/ReviewPanel";
+import { dueInDays, daysToFriday } from "./dates";
 import TodayPlan from "./components/TodayPlan";
 
 type Panel = "settings" | "friends" | null;
@@ -33,6 +34,7 @@ function Dashboard({ onLogout, panel, onClosePanel }: { onLogout: () => void; pa
   const [items, setItems] = useState<Assignment[] | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);
   const [showWeek, setShowWeek] = useState(false);
+  const titleInput = useRef<HTMLInputElement>(null);
   const [reality, setReality] = useState<RealityReport | null>(null);
   const [stuckData, setStuckData] = useState<StuckData | null>(null);
   const [commitment, setCommitment] = useState<Commitment | null>(null);
@@ -100,6 +102,7 @@ function Dashboard({ onLogout, panel, onClosePanel }: { onLogout: () => void; pa
       setCourse("");
       setDue("");
       await reload();
+      titleInput.current?.focus();
     } catch (err) {
       setError((err as Error).message);
     }
@@ -208,12 +211,24 @@ function Dashboard({ onLogout, panel, onClosePanel }: { onLogout: () => void; pa
       <StuckInsights data={stuckData} />
 
       <form className="card row" onSubmit={add}>
-        <input placeholder="What's due? e.g. Verilog lab 3" value={title} onChange={(e) => setTitle(e.target.value)} required />
-        <input placeholder="Course" value={course} onChange={(e) => setCourse(e.target.value)} />
+        <input ref={titleInput} placeholder="What's due? e.g. Verilog lab 3" aria-label="Assignment title" value={title} onChange={(e) => setTitle(e.target.value)} required />
+        <input placeholder="Course" aria-label="Course" value={course} onChange={(e) => setCourse(e.target.value)} />
         <input type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} aria-label="Due date" />
         <button type="submit">Add</button>
+        <div className="chips" role="group" aria-label="Quick due dates">
+          {[
+            ["Tomorrow", 1],
+            ["In 3 days", 3],
+            ["Friday", daysToFriday()],
+            ["In a week", 7],
+          ].map(([label, n]) => (
+            <button key={label} type="button" className="chip" onClick={() => setDue(dueInDays(n as number))}>
+              {label}
+            </button>
+          ))}
+        </div>
       </form>
-      {error && <p className="error">{error}</p>}
+      {error && <p className="error" role="alert">{error}</p>}
 
       {items === null ? (
         <p className="muted">Loading...</p>
@@ -249,7 +264,8 @@ export default function App() {
   const handleLogout = useCallback(() => setAuthed(false), []);
 
   return (
-    <main>
+    <main id="main">
+      <a className="skip" href="#main">Skip to content</a>
       <header>
         <h1>Homework Launchpad</h1>
         {authed && (
