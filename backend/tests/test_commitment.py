@@ -1,4 +1,7 @@
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
+from types import SimpleNamespace
+
+from app.commitments import is_kept, tally
 
 
 def setup(client, headers, title="Verilog lab 3"):
@@ -44,11 +47,6 @@ def test_deleting_a_committed_step_or_assignment_works(client, headers):
     assert client.get("/commitment", headers=headers).json() is None
 
 
-from datetime import date
-from types import SimpleNamespace
-
-from app.commitments import is_kept, tally
-
 D = date(2026, 12, 10)
 TODAY = date(2026, 12, 14)
 
@@ -63,6 +61,7 @@ def test_kept_means_finished_on_the_promised_day():
     assert not is_kept(promise(D, True, date(2026, 12, 12)))  # finished days later
     assert not is_kept(promise(D, False))
     assert not is_kept(promise(D, False, has_step=False))  # step deleted
+    assert not is_kept(promise(D, True, None))  # done but no completion date: never counts
 
 
 def test_tally_ignores_todays_open_promise_but_counts_past_misses():
@@ -71,6 +70,7 @@ def test_tally_ignores_todays_open_promise_but_counts_past_misses():
         promise(date(2026, 12, 11), False),  # missed
         promise(date(2026, 12, 12), True, TODAY),  # finished late: made, not kept
         promise(TODAY, False),  # still open today: not counted
+        promise(date(2026, 12, 13), False, has_step=False),  # step deleted: not counted
     ]
     assert tally(promises, TODAY) == (3, 1)
     assert tally([promise(TODAY, True, TODAY)], TODAY) == (1, 1)  # today's kept one counts
@@ -99,3 +99,22 @@ def test_deleting_a_step_keeps_the_promise_row_and_allows_repicking(client, head
     assert client.get("/commitment", headers=headers).json() is None
     out = client.put("/commitment", json={"step_id": steps[1]["id"]}, headers=headers)
     assert out.status_code == 200 and out.json()["step_id"] == steps[1]["id"]
+
+
+def test_stats_loads_commitment_steps_in_bulk(client, headers):
+    """/stats must not issue one query per commitment (selectinload)."""
+    from sqlalchemy import event
+
+    from app.db import engine
+
+    aid, steps = setup(client, headers)
+    client.put("/commitment", json={"step_id": steps[0]["id"]}, headers=headers)
+    counts = []
+    def count(*_):
+        counts.append(1)
+    event.listen(engine, "before_cursor_execute", count)
+    try:
+        client.get("/stats", headers=headers)
+    finally:
+        event.remove(engine, "before_cursor_execute", count)
+    assert len(counts) < 12

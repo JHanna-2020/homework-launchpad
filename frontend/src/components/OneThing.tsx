@@ -76,7 +76,7 @@ export default function OneThing({ commitment, items, kept, made, onChange, onSt
           {options.map(({ a, s }) => (
             <option key={s.id} value={s.id}>
               {s.text.length > 70 ? s.text.slice(0, 67) + "..." : s.text} ({a.title}
-              {s.planned_for && dayDiff(s.planned_for) <= 0 ? ", planned today" : ""})
+              {s.planned_for ? (dayDiff(s.planned_for) === 0 ? ", planned today" : dayDiff(s.planned_for) < 0 ? ", overdue" : "") : ""})
             </option>
           ))}
         </select>

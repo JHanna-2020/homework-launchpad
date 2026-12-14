@@ -56,10 +56,17 @@ def test_trailing_slash_redirects_still_work(tmp_path):
     assert r.status_code == 307 and r.headers["location"].endswith("/health")
 
 
+def test_missing_assets_are_real_404s(tmp_path):
+    c = build_site(tmp_path)
+    assert c.get("/assets/missing.js", headers=HTML).status_code == 404
+
+
 def test_cannot_escape_the_site_directory(tmp_path):
+    """Encoded dots reach the server as '..'; removing the guard in frontend.py makes this fail."""
     site = tmp_path / "site"
     site.mkdir()
     (tmp_path / "secret.txt").write_text("top secret")
     c = build_site(site)
-    r = c.get("/..%2fsecret.txt", headers=HTML)
-    assert "top secret" not in r.text
+    for raw in ("/..%2fsecret.txt", "/%2e%2e/secret.txt", "/assets/..%2f..%2fsecret.txt"):
+        r = c.get(raw, headers=HTML)
+        assert "top secret" not in r.text, raw
