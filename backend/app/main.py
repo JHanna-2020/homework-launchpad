@@ -4,14 +4,16 @@ from datetime import date
 from fastapi import Depends, FastAPI, HTTPException, Query, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session, selectinload
 
 from . import schemas
 from .auth import create_token, current_user, hash_password, verify_password
 from .breakdown import KINDS, break_down
 from .db import get_db
 from .frontend import mount_frontend
-from .models import Assignment, FocusSession, Step, User
+from .commitments import is_kept, tally
+from .models import Assignment, Commitment, FocusSession, Step, User
 from .planning import local_today, plan_dates, streak, to_local_date
 from .reality import assess, calibration_factor, estimate_for, remaining_minutes
 
@@ -264,6 +266,61 @@ def _calibration(db: Session, user: User) -> tuple[float, int]:
     return calibration_factor([(e, a) for e, a in rows])
 
 
+# ---------- daily commitment ("your one thing today") ----------
+
+
+def _commitment_out(c: Commitment) -> schemas.CommitmentOut:
+    return schemas.CommitmentOut(
+        day=c.day,
+        step_id=c.step_id,
+        text=c.step.text,
+        assignment_id=c.step.assignment_id,
+        assignment_title=c.step.assignment.title,
+        done=is_kept(c),
+    )
+
+
+def _today_commitment(db: Session, user: User, today: date) -> Commitment | None:
+    return db.scalar(select(Commitment).where(Commitment.user_id == user.id, Commitment.day == today))
+
+
+@app.get("/commitment", response_model=schemas.CommitmentOut | None)
+def get_commitment(tz_offset: int = TzOffset, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    c = _today_commitment(db, user, local_today(tz_offset))
+    # A promise whose step was deleted is shown as "not picked yet" so you can choose again.
+    return _commitment_out(c) if c and c.step else None
+
+
+@app.put("/commitment", response_model=schemas.CommitmentOut)
+def put_commitment(
+    body: schemas.CommitmentCreate,
+    tz_offset: int = TzOffset,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    """Pick the one step you'll do today. Choosing again replaces today's pick."""
+    step = _owned_step(db, user, body.step_id)
+    if step.done:
+        raise HTTPException(status.HTTP_409_CONFLICT, "That step is already finished")
+    today = local_today(tz_offset)
+    c = _today_commitment(db, user, today)
+    if c is None:
+        c = Commitment(user_id=user.id, day=today, step=step)
+        db.add(c)
+        try:
+            db.commit()
+            return _commitment_out(c)
+        except IntegrityError:  # two requests raced to create today's row; fall through and update the winner
+            db.rollback()
+            c = _today_commitment(db, user, today)
+            step = _owned_step(db, user, body.step_id)
+    if is_kept(c):
+        raise HTTPException(status.HTTP_409_CONFLICT, "You already kept today's promise")
+    c.step = step  # set the relationship, not just the id: sessions don't expire on commit
+    db.commit()
+    return _commitment_out(c)
+
+
 @app.get("/settings", response_model=schemas.Settings)
 def get_settings(user: User = Depends(current_user)):
     return user
@@ -314,7 +371,12 @@ def stats(tz_offset: int = TzOffset, user: User = Depends(current_user), db: Ses
         ).where(FocusSession.user_id == user.id)
     ).one()
     factor, samples = _calibration(db, user)
+    made, kept = tally(
+        list(db.scalars(select(Commitment).where(Commitment.user_id == user.id).options(selectinload(Commitment.step)))), today
+    )
     return schemas.Stats(
+        commitments_made=made,
+        commitments_kept=kept,
         estimate_factor=factor,
         calibration_samples=samples,
         streak=streak(focus_days | step_days, today),

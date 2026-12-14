@@ -1,9 +1,11 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import {
   Assignment,
+  Commitment,
   RealityReport,
   Stats,
   createAssignment,
+  getCommitment,
   getReality,
   getSettings,
   getStats,
@@ -15,6 +17,7 @@ import {
 import AssignmentCard from "./components/AssignmentCard";
 import AuthForm from "./components/AuthForm";
 import FocusTimer from "./components/FocusTimer";
+import OneThing from "./components/OneThing";
 import SettingsPanel from "./components/SettingsPanel";
 import TodayPlan from "./components/TodayPlan";
 
@@ -22,6 +25,7 @@ function Dashboard({ onLogout, showSettings, onCloseSettings }: { onLogout: () =
   const [items, setItems] = useState<Assignment[] | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);
   const [reality, setReality] = useState<RealityReport | null>(null);
+  const [commitment, setCommitment] = useState<Commitment | null>(null);
   const [dailyMinutes, setDailyMinutes] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [title, setTitle] = useState("");
@@ -31,10 +35,17 @@ function Dashboard({ onLogout, showSettings, onCloseSettings }: { onLogout: () =
 
   const reload = useCallback(async () => {
     try {
-      const [list, s, r, settings] = await Promise.all([listAssignments(), getStats(), getReality(), getSettings()]);
+      const [list, s, r, c, settings] = await Promise.all([
+        listAssignments(),
+        getStats(),
+        getReality(),
+        getCommitment(),
+        getSettings(),
+      ]);
       setItems(list);
       setStats(s);
       setReality(r);
+      setCommitment(c);
       setDailyMinutes(settings.daily_minutes);
     } catch (err) {
       setError((err as Error).message);
@@ -46,13 +57,23 @@ function Dashboard({ onLogout, showSettings, onCloseSettings }: { onLogout: () =
     reload();
   }, [reload]);
 
+  // Coming back to the tab (e.g. after midnight) refreshes "today" and today's plan.
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === "visible") reload();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [reload]);
+
 
   const replace = (a: Assignment) => {
     setItems((cur) => cur && cur.map((x) => (x.id === a.id ? a : x)));
-    Promise.all([getStats(), getReality()])
-      .then(([s, r]) => {
+    Promise.all([getStats(), getReality(), getCommitment()])
+      .then(([s, r, c]) => {
         setStats(s);
         setReality(r);
+        setCommitment(c);
       })
       .catch(() => {});
   };
@@ -142,6 +163,19 @@ function Dashboard({ onLogout, showSettings, onCloseSettings }: { onLogout: () =
       {stats && stats.calibration_samples < 3 && (
         <p className="calibration">Finish a few steps and log how long they took. The reality check learns your real pace.</p>
       )}
+
+      <OneThing
+        commitment={commitment}
+        items={items ?? []}
+        kept={stats?.commitments_kept ?? 0}
+        made={stats?.commitments_made ?? 0}
+        onChange={(c) => {
+          setCommitment(c);
+          getStats().then(setStats).catch(() => {});
+        }}
+        onStart={(label, assignmentId, stepId) => setTimer({ label, assignmentId, stepId })}
+        onError={setError}
+      />
 
       <button className="big" onClick={startMostUrgent}>
         I don't know where to start. Give me 10 minutes.

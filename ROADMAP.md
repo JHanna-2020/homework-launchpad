@@ -19,7 +19,7 @@ About 4 hours a week. Check items off as they ship.
 - [x] Streak (focus sessions or finished steps count)
 - [x] **Reality check**: per-step estimates vs. real time, personal pace factor, "will this fit?" verdict
 - [x] Settings: daily homework budget (saved per user, drives the reality check)
-- [ ] Daily check-in prompt
+- [x] Daily commitment: pick "your one thing today", track promises kept
 - [ ] Use it for your own spring classes
 
 ## Step 3: Accountability and polish (weeks 7-9)
