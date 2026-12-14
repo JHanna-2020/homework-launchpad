@@ -55,6 +55,34 @@ CI runs both on every pull request.
 
 `backend/app/reality.py`: personal factor = total actual minutes / total estimated minutes over finished steps (clamped to 0.5x-4x, needs 3+ samples). For each open assignment, remaining estimated minutes x factor is compared with the time available before the due date at a daily budget (90 min/day by default). That gives the verdict and a "start by" date. Every rule is covered by unit tests.
 
+## Landing the PR stack
+
+The pull requests are stacked: each one is based on the one before it, so they have to land in order. Merge them one at a time, oldest first:
+
+| Order | PR | What it adds |
+|---|---|---|
+| 1 | #1 | Project foundation |
+| 2 | #2 | Breakdown, planning, timer, streak, Reality check |
+| 2b | #3 | Stuck rescue (another branch; land right after #2, see below) |
+| 3 | #4 | Daily budget setting |
+| 4 | #5 | One-service free deploy (Render + Neon) |
+| 5 | #6 | Daily commitment ("one thing today") |
+| 6 | #7 | Accountability partners |
+| 7 | #8 | Redesign |
+| 8 | #9 | Choose the name partners see |
+| 9 | #10 | Weekly review |
+| 10 | #11 | Download my data |
+
+How to do each one on GitHub:
+1. Merge the lowest open PR into `main`. Prefer **Create a merge commit**; squashing makes the next PR's diff look doubled.
+2. GitHub retargets the next PR to `main` by itself only if the merged PR's branch is deleted on merge (tick **Delete branch**). If it doesn't, open it, press **Edit** by the title, and change the base branch to `main`.
+3. Wait for the checks on that PR to go green, then merge it, and repeat.
+
+Rough edges:
+- **#3 (Stuck rescue) is from another branch** and edits some of the same files (`reality.py`, `main.py`). Land it after #2, expect a small merge conflict, and keep both sides' code.
+- After every PR is in, run `pytest` in `backend/` and `npm run build` in `frontend/` once on `main`.
+- Deploying is separate: follow `DEPLOY.md` once it's on `main`. It has not been tried against real Render and Neon accounts yet, so the first deploy is the real test.
+
 ## Notes on design choices
 
 - Generic "if-then" planning prompts aren't included: [one study of 177 undergraduates](https://pmc.ncbi.nlm.nih.gov/articles/PMC5608091) found that SMART goals and implementation intentions didn't significantly reduce academic procrastination. Starting small and being honest about time are the bets this app makes instead.
