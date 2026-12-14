@@ -590,7 +590,7 @@ def export_data(user: User = Depends(current_user), db: Session = Depends(get_db
                         "estimate_minutes": st.estimate_minutes,
                         "actual_minutes": st.actual_minutes,
                     }
-                    for st in a.steps
+                    for st in sorted(a.steps, key=lambda x: (x.position, x.id))
                 ],
             }
             for a in assignments
