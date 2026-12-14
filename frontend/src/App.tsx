@@ -20,6 +20,7 @@ import {
 import AssignmentCard from "./components/AssignmentCard";
 import AuthForm from "./components/AuthForm";
 import FocusTimer from "./components/FocusTimer";
+import Welcome from "./components/Welcome";
 import StuckInsights from "./components/StuckInsights";
 import FriendsPanel from "./components/FriendsPanel";
 import OneThing from "./components/OneThing";
@@ -179,12 +180,14 @@ function Dashboard({ onLogout, panel, onClosePanel }: { onLogout: () => void; pa
       {stats && stats.calibration_samples < 3 && (
         <p className="calibration">Finish a few steps and log how long they took. The reality check learns your real pace.</p>
       )}
-      {stats && (
+      {stats && (items?.length ?? 0) > 0 && (
         <button className="link week-link" aria-expanded={showWeek} onClick={() => setShowWeek((v) => !v)}>
           {showWeek ? "Hide your week" : "See your week"}
         </button>
       )}
       {showWeek && <ReviewPanel onClose={() => setShowWeek(false)} />}
+
+      {items !== null && items.length === 0 && <Welcome onAdded={reload} onError={setError} />}
 
       <OneThing
         commitment={commitment}
@@ -199,9 +202,11 @@ function Dashboard({ onLogout, panel, onClosePanel }: { onLogout: () => void; pa
         onError={setError}
       />
 
-      <button className="big" onClick={startMostUrgent}>
-        I don't know where to start. Give me 10 minutes.
-      </button>
+      {(items?.length ?? 0) > 0 && (
+        <button className="big" onClick={startMostUrgent}>
+          I don't know where to start. Give me 10 minutes.
+        </button>
+      )}
 
       <TodayPlan items={items ?? []} onStart={(label, assignmentId, stepId) => setTimer({ label, assignmentId, stepId })} />
 
