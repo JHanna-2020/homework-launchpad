@@ -12,7 +12,7 @@ from .breakdown import KINDS, break_down
 from .db import get_db
 from .models import Assignment, FocusSession, Step, User
 from .planning import local_today, plan_dates, streak, to_local_date
-from .reality import DEFAULT_DAILY_MINUTES, assess, calibration_factor, estimate_for, remaining_minutes
+from .reality import assess, calibration_factor, estimate_for, remaining_minutes
 
 app = FastAPI(title="Homework Launchpad")
 
@@ -263,14 +263,28 @@ def _calibration(db: Session, user: User) -> tuple[float, int]:
     return calibration_factor([(e, a) for e, a in rows])
 
 
+@app.get("/settings", response_model=schemas.Settings)
+def get_settings(user: User = Depends(current_user)):
+    return user
+
+
+@app.put("/settings", response_model=schemas.Settings)
+def put_settings(body: schemas.Settings, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    user.daily_minutes = body.daily_minutes
+    db.commit()
+    return user
+
+
 @app.get("/reality", response_model=schemas.RealityReport)
 def reality(
-    daily_minutes: int = Query(DEFAULT_DAILY_MINUTES, ge=15, le=720),
+    daily_minutes: int | None = Query(None, ge=15, le=720, description="Override your saved daily budget"),
     tz_offset: int = TzOffset,
     user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ):
     """Is each open assignment doable in the time you have, given how long *you* really take?"""
+    if daily_minutes is None:
+        daily_minutes = user.daily_minutes
     factor, samples = _calibration(db, user)
     today = local_today(tz_offset)
     out: dict[int, schemas.RealityOut] = {}

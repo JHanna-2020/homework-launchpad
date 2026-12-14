@@ -5,6 +5,7 @@ import {
   Stats,
   createAssignment,
   getReality,
+  getSettings,
   getStats,
   hasToken,
   listAssignments,
@@ -14,15 +15,14 @@ import {
 import AssignmentCard from "./components/AssignmentCard";
 import AuthForm from "./components/AuthForm";
 import FocusTimer from "./components/FocusTimer";
+import SettingsPanel from "./components/SettingsPanel";
 import TodayPlan from "./components/TodayPlan";
 
-// How much homework time you can realistically give a day. Make this a setting later.
-const DAILY_MINUTES = 90;
-
-function Dashboard({ onLogout }: { onLogout: () => void }) {
+function Dashboard({ onLogout, showSettings, onCloseSettings }: { onLogout: () => void; showSettings: boolean; onCloseSettings: () => void }) {
   const [items, setItems] = useState<Assignment[] | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);
   const [reality, setReality] = useState<RealityReport | null>(null);
+  const [dailyMinutes, setDailyMinutes] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [title, setTitle] = useState("");
   const [course, setCourse] = useState("");
@@ -31,10 +31,11 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
 
   const reload = useCallback(async () => {
     try {
-      const [list, s, r] = await Promise.all([listAssignments(), getStats(), getReality(DAILY_MINUTES)]);
+      const [list, s, r, settings] = await Promise.all([listAssignments(), getStats(), getReality(), getSettings()]);
       setItems(list);
       setStats(s);
       setReality(r);
+      setDailyMinutes(settings.daily_minutes);
     } catch (err) {
       setError((err as Error).message);
       if (!hasToken()) onLogout();
@@ -45,9 +46,10 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
     reload();
   }, [reload]);
 
+
   const replace = (a: Assignment) => {
     setItems((cur) => cur && cur.map((x) => (x.id === a.id ? a : x)));
-    Promise.all([getStats(), getReality(DAILY_MINUTES)])
+    Promise.all([getStats(), getReality()])
       .then(([s, r]) => {
         setStats(s);
         setReality(r);
@@ -100,6 +102,17 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
 
   return (
     <>
+      {showSettings && dailyMinutes !== null && (
+        <SettingsPanel
+          dailyMinutes={dailyMinutes}
+          onSaved={(minutes) => {
+            setDailyMinutes(minutes);
+            getReality().then(setReality).catch((e: Error) => setError(e.message));
+          }}
+          onClose={onCloseSettings}
+        />
+      )}
+
       {stats && (
         <div className="stats">
           <div>
@@ -174,6 +187,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
 
 export default function App() {
   const [authed, setAuthed] = useState(hasToken());
+  const [showSettings, setShowSettings] = useState(false);
   const handleLogout = useCallback(() => setAuthed(false), []);
 
   return (
@@ -181,18 +195,24 @@ export default function App() {
       <header>
         <h1>Homework Launchpad</h1>
         {authed && (
-          <button
-            className="link"
-            onClick={() => {
-              logout();
-              setAuthed(false);
-            }}
-          >
-            Log out
-          </button>
+          <div>
+            <button className="link" onClick={() => setShowSettings((v) => !v)}>
+              Settings
+            </button>
+            <button
+              className="link"
+              onClick={() => {
+                logout();
+                setShowSettings(false);
+                setAuthed(false);
+              }}
+            >
+              Log out
+            </button>
+          </div>
         )}
       </header>
-      {authed ? <Dashboard onLogout={handleLogout} /> : <AuthForm onDone={() => setAuthed(true)} />}
+      {authed ? <Dashboard onLogout={handleLogout} showSettings={showSettings} onCloseSettings={() => setShowSettings(false)} /> : <AuthForm onDone={() => setAuthed(true)} />}
     </main>
   );
 }
