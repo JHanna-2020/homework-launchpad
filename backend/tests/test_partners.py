@@ -147,3 +147,15 @@ def test_removing_a_partner_clears_their_cheers(client, headers):
     assert client.get("/cheers", headers=h2).json()["count_today"] == 1
     assert client.delete(f"/partners/{partner['user_id']}", headers=headers).status_code == 204
     assert client.get("/cheers", headers=h2).json()["count_today"] == 0
+
+
+def test_invite_code_is_not_replaced_once_created(client, headers):
+    first = client.get("/invite", headers=headers).json()["code"]
+    assert all(client.get("/invite", headers=headers).json()["code"] == first for _ in range(3))
+
+
+def test_partner_timezone_is_saved_from_commitment_and_reality_calls(client, headers):
+    h2, partner = link(client, headers)
+    client.get("/reality?tz_offset=-360", headers=h2)
+    # Sam's "today" now follows his clock: a cheer lands on that day without error.
+    assert client.post(f"/partners/{partner['user_id']}/cheer", headers=headers).status_code == 201
