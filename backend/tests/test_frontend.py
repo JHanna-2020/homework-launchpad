@@ -70,3 +70,11 @@ def test_cannot_escape_the_site_directory(tmp_path):
     for raw in ("/..%2fsecret.txt", "/%2e%2e/secret.txt", "/assets/..%2f..%2fsecret.txt"):
         r = c.get(raw, headers=HTML)
         assert "top secret" not in r.text, raw
+
+
+def test_root_files_like_the_manifest_are_served_without_an_html_accept_header(tmp_path):
+    (tmp_path / "manifest.webmanifest").write_text('{"name": "x"}')
+    c = build_site(tmp_path)
+    r = c.get("/manifest.webmanifest")  # browsers fetch it with Accept: */*
+    assert r.status_code == 200 and r.json() == {"name": "x"}
+    assert c.get("/nope.json").status_code == 404  # unknown files are still real 404s

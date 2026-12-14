@@ -237,3 +237,6 @@ input[type=checkbox]:checked {
 .chip:hover:not(:disabled) { background: var(--blue); color: #fff; border-color: var(--blue); }
 .skip { position: absolute; left: 8px; top: -48px; background: var(--ink); color: #fff; padding: 8px 14px; border-radius: var(--radius); z-index: 20; text-decoration: none; }
 .skip:focus { top: 8px; }
+/* welcome (first run) */
+.welcome ol { margin: 0; padding-left: 1.3rem; display: flex; flex-direction: column; gap: 6px; }
+.welcome .examples { display: flex; flex-wrap: wrap; gap: 8px; }
