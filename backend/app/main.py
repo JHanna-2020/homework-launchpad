@@ -10,6 +10,7 @@ from . import schemas
 from .auth import create_token, current_user, hash_password, verify_password
 from .breakdown import KINDS, break_down
 from .db import get_db
+from .frontend import mount_frontend
 from .models import Assignment, FocusSession, Step, User
 from .planning import local_today, plan_dates, streak, to_local_date
 from .reality import assess, calibration_factor, estimate_for, remaining_minutes
@@ -320,3 +321,6 @@ def stats(tz_offset: int = TzOffset, user: User = Depends(current_user), db: Ses
         total_minutes=total,
         steps_done=len(step_rows),
     )
+
+
+mount_frontend(app)  # must stay last so it never shadows an API route

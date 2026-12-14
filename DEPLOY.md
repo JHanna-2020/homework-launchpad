@@ -1,27 +1,30 @@
-# Deploying for free
+# Deploy it for free (about 15 minutes, no credit card)
 
-Everything below has a free tier that needs no paid plan. Limits change, so check each
-provider's pricing page before relying on them.
+The repo ships as **one** web service: the API also serves the built website, so you only need
+two free accounts. Free-tier limits change, so check each pricing page if something looks off.
 
 | Part | Where | Notes |
 |---|---|---|
-| Frontend | Vercel or Cloudflare Pages | Static build of `frontend/`. Set `VITE_API_URL` to your API URL. |
-| Backend | Render free web service | Sleeps after ~15 idle minutes; the first request afterwards takes about a minute. |
-| Database | Neon or Supabase free Postgres | Avoid Render's free Postgres: it expires after 30 days. |
+| Website + API | Render free web service | Sleeps after ~15 idle minutes; the first visit afterwards takes about a minute to wake. |
+| Database | Neon or Supabase free Postgres | Don't use Render's free Postgres: it expires after 30 days. |
 
-## Backend (Render)
+## Steps
 
-- Root directory: `backend`
-- Build command: `pip install -r requirements.txt`
-- Start command: `alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT`
-- Environment variables:
-  - `DATABASE_URL`: your Postgres URL, written as `postgresql+psycopg://USER:PASSWORD@HOST/DB`
-  - `SECRET_KEY`: a long random string (`python -c "import secrets; print(secrets.token_urlsafe(48))"`)
-  - `CORS_ORIGINS`: your frontend URL, e.g. `https://your-app.vercel.app`
+1. **Database.** Create a free project at [neon.tech](https://neon.tech) (or Supabase) and copy its connection string.
+   Change the start so it reads `postgresql+psycopg://USER:PASSWORD@HOST/DB?sslmode=require`.
+2. **Render.** New → **Blueprint** → pick this repo. Render reads `render.yaml` and builds the `Dockerfile`.
+3. When asked, paste the connection string as `DATABASE_URL`. `SECRET_KEY` is generated for you.
+4. Open the URL Render gives you. Sign up, add an assignment, done.
+5. Put the live URL at the top of the README and on your resume.
 
-## Frontend (Vercel)
+Migrations run automatically on every start (`alembic upgrade head`).
 
-- Root directory: `frontend`, framework preset: Vite
-- Environment variable: `VITE_API_URL` = your Render URL
+## Keeping it awake (optional)
 
-Once it's live, put the URL at the top of the README.
+The free service sleeps when nobody visits. For an interview, open it a minute beforehand.
+A free uptime pinger hitting `/health` every 10 minutes also keeps it warm.
+
+## Without Docker
+
+Frontend on Vercel/Cloudflare Pages (`VITE_API_URL` = your API URL) and the backend on any Python host with
+`CORS_ORIGINS` set to the frontend URL. The single-service setup above is simpler.

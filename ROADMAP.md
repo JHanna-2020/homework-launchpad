@@ -7,7 +7,8 @@ About 4 hours a week. Check items off as they ship.
 - [x] React + TypeScript frontend with login and assignments list
 - [x] Docker Compose with Postgres
 - [x] Backend tests
-- [ ] Deploy to a free host and put the live URL in the README
+- [x] Deploy config for a free host (one Docker service + free Postgres; see DEPLOY.md)
+- [ ] Actually deploy it and put the live URL in the README
 - [x] Add GitHub Actions CI (tests + frontend build)
 
 ## Step 2: Core loop (weeks 3-6)
