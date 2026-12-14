@@ -1,6 +1,6 @@
 from datetime import date, datetime, timezone
 
-from sqlalchemy import Date, DateTime, ForeignKey, String, Text
+from sqlalchemy import Date, DateTime, ForeignKey, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base
@@ -55,6 +55,9 @@ class Step(Base):
     actual_minutes: Mapped[int | None] = mapped_column(nullable=True)
 
     assignment: Mapped[Assignment] = relationship(back_populates="steps")
+    commitments: Mapped[list["Commitment"]] = relationship(
+        back_populates="step", cascade="all, delete-orphan", viewonly=False
+    )
 
 
 class FocusSession(Base):
@@ -66,3 +69,18 @@ class FocusSession(Base):
     minutes: Mapped[int]
     day: Mapped[date] = mapped_column(Date)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class Commitment(Base):
+    """The one step you promised yourself to do on a given day."""
+
+    __tablename__ = "commitments"
+    __table_args__ = (UniqueConstraint("user_id", "day", name="uq_commitment_user_day"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    step_id: Mapped[int] = mapped_column(ForeignKey("steps.id"))
+    day: Mapped[date] = mapped_column(Date)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    step: Mapped[Step] = relationship(back_populates="commitments")

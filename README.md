@@ -16,6 +16,7 @@ A web app for students who put things off. Instead of a list of due dates, it tu
 
   ![Hardware lab breakdown](docs/screenshots/hardware-lab.png)
 - **Backward planning.** Steps are spread from today so the last one lands the day before the due date. A "Today's plan" list collects what's due now across all classes.
+- **One thing a day.** Each day you pick the single step you'll do. Finishing it counts as a win even if nothing else happens, and the app tracks how many daily promises you've kept.
 - **Just start.** A 10-minute timer tied to a step. Time worked is logged to the step and feeds your pace factor and your streak.
 
 ## Run it

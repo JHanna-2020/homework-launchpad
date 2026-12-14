@@ -30,6 +30,8 @@ export type Stats = {
   steps_done: number;
   estimate_factor: number;
   calibration_samples: number;
+  commitments_made: number;
+  commitments_kept: number;
 };
 
 export type Reality = {
@@ -109,3 +111,14 @@ export const getStats = () => request<Stats>("/stats");
 export const getSettings = () => request<{ daily_minutes: number }>("/settings");
 export const saveSettings = (daily_minutes: number) =>
   request<{ daily_minutes: number }>("/settings", send("PUT", { daily_minutes }));
+
+export type Commitment = {
+  day: string;
+  step_id: number;
+  text: string;
+  assignment_id: number;
+  assignment_title: string;
+  done: boolean;
+};
+export const getCommitment = () => request<Commitment | null>("/commitment");
+export const commitTo = (step_id: number) => request<Commitment>("/commitment", send("PUT", { step_id }));

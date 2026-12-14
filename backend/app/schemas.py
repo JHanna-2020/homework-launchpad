@@ -57,6 +57,19 @@ class FocusCreate(BaseModel):
     minutes: int = Field(ge=1, le=180)
 
 
+class CommitmentCreate(BaseModel):
+    step_id: int
+
+
+class CommitmentOut(BaseModel):
+    day: date
+    step_id: int
+    text: str
+    assignment_id: int
+    assignment_title: str
+    done: bool
+
+
 class Stats(BaseModel):
     streak: int
     today_minutes: int
@@ -64,6 +77,8 @@ class Stats(BaseModel):
     steps_done: int
     estimate_factor: float = 1.0
     calibration_samples: int = 0
+    commitments_made: int = 0
+    commitments_kept: int = 0
 
 
 class RealityOut(BaseModel):

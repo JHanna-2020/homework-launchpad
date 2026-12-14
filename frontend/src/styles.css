@@ -71,3 +71,7 @@ button.big { width: 100%; padding: 16px; font-size: 1.05rem; margin: 12px 0 0; }
 .kind { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: .85rem; }
 .kind select { padding: 8px; border: 1px solid var(--line); border-radius: 8px; font: inherit; background: #fff; }
 .small-print { font-size: .85rem; margin: 0; }
+.one-thing { border-left: 4px solid #e0a100; }
+.one-thing.kept { border-left-color: var(--ok); background: #f3fbf5; }
+.one-thing .thing { font-size: 1.15rem; font-weight: 600; margin: 0; }
+.one-thing select { flex: 1; min-width: 0; padding: 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; background: #fff; }
