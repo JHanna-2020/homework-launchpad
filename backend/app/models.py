@@ -57,9 +57,9 @@ class Step(Base):
     actual_minutes: Mapped[int | None] = mapped_column(nullable=True)
 
     assignment: Mapped[Assignment] = relationship(back_populates="steps")
-    commitments: Mapped[list["Commitment"]] = relationship(
-        back_populates="step", cascade="all, delete-orphan", viewonly=False
-    )
+    # No delete cascade: deleting a step keeps its promise row (step_id becomes NULL),
+    # so the history still shows it as a promise that wasn't kept.
+    commitments: Mapped[list["Commitment"]] = relationship(back_populates="step")
 
 
 class FocusSession(Base):
@@ -81,11 +81,11 @@ class Commitment(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
-    step_id: Mapped[int] = mapped_column(ForeignKey("steps.id"))
+    step_id: Mapped[int | None] = mapped_column(ForeignKey("steps.id", ondelete="SET NULL"), index=True, nullable=True)
     day: Mapped[date] = mapped_column(Date)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
-    step: Mapped[Step] = relationship(back_populates="commitments")
+    step: Mapped[Step | None] = relationship(back_populates="commitments")
 
 
 class Partnership(Base):

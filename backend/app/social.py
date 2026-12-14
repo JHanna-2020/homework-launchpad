@@ -11,6 +11,7 @@ from datetime import date
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from .commitments import is_kept
 from .models import Assignment, Commitment, FocusSession, Partnership, Step, User
 from .planning import streak
 
@@ -61,4 +62,6 @@ def one_thing_status(db: Session, user_id: int, today: date) -> str:
     c = db.scalar(select(Commitment).where(Commitment.user_id == user_id, Commitment.day == today))
     if c is None:
         return "none"
-    return "kept" if c.step.done else "pending"
+    if is_kept(c):
+        return "kept"
+    return "pending" if c.step is not None else "none"

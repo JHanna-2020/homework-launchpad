@@ -84,7 +84,13 @@ export default function OneThing({ commitment, items, kept, made, onChange, onSt
           I'll do this
         </button>
         {commitment && (
-          <button className="link" onClick={() => setPicking(false)}>
+          <button
+            className="link"
+            onClick={() => {
+              setPicking(false);
+              setChoice("");
+            }}
+          >
             Cancel
           </button>
         )}
