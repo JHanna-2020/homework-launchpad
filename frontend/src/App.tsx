@@ -131,7 +131,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
       <StuckInsights data={stuckData} />
 
       <form className="card row" onSubmit={add}>
-        <input placeholder="What's due?" value={title} onChange={(e) => setTitle(e.target.value)} required />
+        <input placeholder="What's due? e.g. Verilog lab 3" value={title} onChange={(e) => setTitle(e.target.value)} required />
         <input placeholder="Course" value={course} onChange={(e) => setCourse(e.target.value)} />
         <input type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} aria-label="Due date" />
         <button type="submit">Add</button>

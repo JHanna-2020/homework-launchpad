@@ -89,8 +89,8 @@ export async function authenticate(mode: "login" | "register", email: string, pa
 export const listAssignments = () => request<Assignment[]>("/assignments");
 export const createAssignment = (body: NewAssignment) => request<Assignment>("/assignments", send("POST", body));
 export const removeAssignment = (id: number) => request<void>(`/assignments/${id}`, send("DELETE"));
-export const breakDown = (id: number, replace = false) =>
-  request<Assignment>(`/assignments/${id}/breakdown?replace=${replace}`, send("POST"));
+export const breakDown = (id: number, replace = false, kind = "") =>
+  request<Assignment>(`/assignments/${id}/breakdown?replace=${replace}${kind ? `&kind=${kind}` : ""}`, send("POST"));
 export const replan = (id: number) => request<Assignment>(`/assignments/${id}/replan`, send("POST"));
 export const addStep = (id: number, text: string) => request<Assignment>(`/assignments/${id}/steps`, send("POST", { text }));
 export const setStepDone = (id: number, done: boolean, actual_minutes?: number) =>

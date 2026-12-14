@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from . import schemas
 from .auth import create_token, current_user, hash_password, verify_password
-from .breakdown import break_down
+from .breakdown import KINDS, break_down
 from .db import get_db
 from .models import Assignment, FocusSession, Step, StuckEvent, User
 from .planning import local_today, plan_dates, streak, to_local_date
@@ -122,21 +122,29 @@ def _replan(a: Assignment, tz_offset: int) -> None:
         step.planned_for = day
 
 
+@app.get("/breakdown-kinds")
+def breakdown_kinds() -> list[str]:
+    return KINDS
+
+
 @app.post("/assignments/{assignment_id}/breakdown", response_model=schemas.AssignmentOut)
 def breakdown(
     assignment_id: int,
     replace: bool = False,
+    kind: str | None = Query(None, description="Force a template; omit to guess from the title"),
     tz_offset: int = TzOffset,
     user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ):
     """Turn an assignment into small steps and schedule them. Rule-based, no paid API."""
     a = _owned(db, user, assignment_id)
+    if kind is not None and kind not in KINDS:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"kind must be one of: {', '.join(KINDS)}")
     if a.steps and not replace:
         raise HTTPException(status.HTTP_409_CONFLICT, "Assignment already has steps (use replace=true)")
     a.steps.clear()
     a.steps.extend(
-        Step(position=i, text=t, estimate_minutes=estimate_for(t)) for i, t in enumerate(break_down(a.title, a.notes))
+        Step(position=i, text=t, estimate_minutes=estimate_for(t)) for i, t in enumerate(break_down(a.title, a.notes, kind))
     )
     _replan(a, tz_offset)
     db.commit()

@@ -16,7 +16,9 @@ A web app for students who put things off. Instead of a list of due dates, it tu
 
   ![Stuck rescue](docs/screenshots/stuck.png)
 
-- **Small first steps.** Pick an assignment type (essay, lab, exam, reading, presentation...) and get a breakdown whose first step takes about two minutes. No API key and no cost, because it's rule-based.
+- **Small first steps, tuned for engineering coursework.** Templates for coding projects, hardware/circuit/FPGA labs, debugging, lab reports, problem sets, group projects and exam study (plus essays, reading and presentations). The type is auto-detected from the title ("Verilog lab 3", "OS project 2", "Discrete math pset 6") or picked by hand. Every breakdown starts with a step that takes a couple of minutes. No API key and no cost, because it's rule-based.
+
+  ![Hardware lab breakdown](docs/screenshots/hardware-lab.png)
 - **Backward planning.** Steps are spread from today so the last one lands the day before the due date. A "Today's plan" list collects what's due now across all classes.
 - **Just start.** A 10-minute timer tied to a step. Time worked is logged to the step and feeds your pace factor and your streak.
 

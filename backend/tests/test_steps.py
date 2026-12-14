@@ -75,3 +75,11 @@ def test_deleting_an_assignment_keeps_focus_history(client, headers):
     client.post("/focus-sessions", json={"assignment_id": aid, "minutes": 10}, headers=headers)
     assert client.delete(f"/assignments/{aid}", headers=headers).status_code == 204
     assert client.get("/stats", headers=headers).json()["total_minutes"] == 10
+
+
+def test_breakdown_kind_param(client, headers):
+    aid = make(client, headers, "Verilog lab 3")
+    steps = client.post(f"/assignments/{aid}/breakdown?kind=problem_set", headers=headers).json()["steps"]
+    assert "problem" in steps[0]["text"].lower()
+    assert client.post(f"/assignments/{aid}/breakdown?kind=bogus&replace=true", headers=headers).status_code == 422
+    assert "hardware" in client.get("/breakdown-kinds").json()

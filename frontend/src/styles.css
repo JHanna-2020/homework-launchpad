@@ -77,3 +77,5 @@ button.big { width: 100%; padding: 16px; font-size: 1.05rem; margin: 12px 0 0; }
 .insights li { display: grid; grid-template-columns: 11rem 1fr 2rem; gap: 10px; align-items: center; font-size: .88rem; }
 .insights .muted { margin: 0; font-size: .88rem; }
 @media (max-width: 480px) { .insights li { grid-template-columns: 7rem 1fr 1.5rem; } }
+.kind { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: .85rem; }
+.kind select { padding: 8px; border: 1px solid var(--line); border-radius: 8px; font: inherit; background: #fff; }
