@@ -8,3 +8,4 @@ backend/static
 backend/.env
 backend/tests
 backend/.pytest_cache
+frontend/.env*
