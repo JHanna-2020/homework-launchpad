@@ -267,7 +267,7 @@ def stuck(
     if step.done:
         raise HTTPException(status.HTTP_409_CONFLICT, "That step is already done")
     a = step.assignment
-    fix = rescue(body.reason, step.text, step.estimate_minutes)
+    fix = rescue(body.reason, step.text, max(1, step.estimate_minutes or 15))
     new = [Step(text=t, estimate_minutes=m) for t, m in fix.new_steps]
     steps = list(a.steps)
     at = steps.index(step)

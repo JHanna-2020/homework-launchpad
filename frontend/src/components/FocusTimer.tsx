@@ -14,6 +14,9 @@ export default function FocusTimer({ label, minutes = 10, onLog, onClose }: Prop
   const logged = useRef(false);
   // Count from wall-clock time: background tabs throttle setInterval, which would under-count.
   const startedAt = useRef(Date.now());
+  useEffect(() => {
+    startedAt.current = Date.now();
+  }, [total]);
 
   const finish = (secondsWorked: number) => {
     if (logged.current) return;

@@ -103,3 +103,9 @@ def test_insights_endpoint_counts_per_user(client, headers):
     other = client.post("/auth/register", json={"email": "b@example.com", "password": "password123"}).json()
     h2 = {"Authorization": f"Bearer {other['access_token']}"}
     assert client.get("/stuck/insights", headers=h2).json()["total"] == 0
+
+
+def test_rescuing_a_rescue_opener_does_not_nest():
+    opener = rescue("too_big", "Draft the body", 45).new_steps[0][0]
+    again = rescue("too_big", opener, 45).new_steps[0][0]
+    assert again.count("Just 5 minutes") == 1

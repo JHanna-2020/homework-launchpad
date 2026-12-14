@@ -34,13 +34,13 @@ def _short(text: str, limit: int = 90) -> str:
     return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
 
 
-_PIECE = re.compile(r"^(first half of|second half of|finish): ", re.I)
+_PIECE = re.compile(r"^(first half of|second half of|finish): |^just 5 minutes: begin \"(.*?)\"( and stop when the timer ends)?$", re.I)
 
 
 def _base(text: str) -> str:
     """Drop 'First half of:' style prefixes so repeated splits don't nest."""
-    while _PIECE.match(text):
-        text = _PIECE.sub("", text, count=1)
+    while (m := _PIECE.match(text)):
+        text = m.group(2) if m.group(2) else text[m.end():]
     return text
 
 
