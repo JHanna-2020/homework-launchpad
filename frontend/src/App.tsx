@@ -7,6 +7,7 @@ import {
   createAssignment,
   getCommitment,
   getReality,
+  getSettings,
   getStats,
   hasToken,
   listAssignments,
@@ -25,6 +26,7 @@ function Dashboard({ onLogout, showSettings, onCloseSettings }: { onLogout: () =
   const [stats, setStats] = useState<Stats | null>(null);
   const [reality, setReality] = useState<RealityReport | null>(null);
   const [commitment, setCommitment] = useState<Commitment | null>(null);
+  const [dailyMinutes, setDailyMinutes] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [title, setTitle] = useState("");
   const [course, setCourse] = useState("");
@@ -33,11 +35,18 @@ function Dashboard({ onLogout, showSettings, onCloseSettings }: { onLogout: () =
 
   const reload = useCallback(async () => {
     try {
-      const [list, s, r, c] = await Promise.all([listAssignments(), getStats(), getReality(), getCommitment()]);
+      const [list, s, r, c, settings] = await Promise.all([
+        listAssignments(),
+        getStats(),
+        getReality(),
+        getCommitment(),
+        getSettings(),
+      ]);
       setItems(list);
       setStats(s);
       setReality(r);
       setCommitment(c);
+      setDailyMinutes(settings.daily_minutes);
     } catch (err) {
       setError((err as Error).message);
       if (!hasToken()) onLogout();
@@ -105,10 +114,13 @@ function Dashboard({ onLogout, showSettings, onCloseSettings }: { onLogout: () =
 
   return (
     <>
-      {showSettings && reality && (
+      {showSettings && dailyMinutes !== null && (
         <SettingsPanel
-          dailyMinutes={reality.daily_minutes}
-          onSaved={() => getReality().then(setReality).catch((e: Error) => setError(e.message))}
+          dailyMinutes={dailyMinutes}
+          onSaved={(minutes) => {
+            setDailyMinutes(minutes);
+            getReality().then(setReality).catch((e: Error) => setError(e.message));
+          }}
           onClose={onCloseSettings}
         />
       )}
@@ -216,6 +228,7 @@ export default function App() {
               className="link"
               onClick={() => {
                 logout();
+                setShowSettings(false);
                 setAuthed(false);
               }}
             >

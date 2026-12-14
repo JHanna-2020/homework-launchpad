@@ -326,7 +326,8 @@ def reality(
     db: Session = Depends(get_db),
 ):
     """Is each open assignment doable in the time you have, given how long *you* really take?"""
-    daily_minutes = daily_minutes or user.daily_minutes
+    if daily_minutes is None:
+        daily_minutes = user.daily_minutes
     factor, samples = _calibration(db, user)
     today = local_today(tz_offset)
     out: dict[int, schemas.RealityOut] = {}
