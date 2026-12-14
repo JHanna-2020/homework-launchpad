@@ -38,7 +38,7 @@ export default function AuthForm({ onDone }: { onDone: () => void }) {
           onChange={(e) => setPassword(e.target.value)}
           required
         />
-        {error && <p className="error">{error}</p>}
+        {error && <p className="error" role="alert">{error}</p>}
         <button type="submit" disabled={busy}>
           {busy ? "One moment..." : mode === "login" ? "Log in" : "Sign up"}
         </button>

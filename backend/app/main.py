@@ -16,7 +16,7 @@ from .auth import create_token, current_user, hash_password, verify_password
 from .breakdown import KINDS, break_down
 from .db import get_db
 from .frontend import mount_frontend
-from .importer import parse_lines
+from .importer import MAX_LINES, parse_lines
 from .commitments import is_kept, tally
 from .models import Assignment, Cheer, Commitment, FocusSession, Partnership, Step, StuckEvent, User
 from .planning import local_today, plan_dates, streak, to_local_date
@@ -162,6 +162,8 @@ def import_assignments(
     db: Session = Depends(get_db),
 ):
     """Paste a list (one assignment per line, dates optional) and get assignments with their steps."""
+    if sum(1 for ln in body.text.splitlines() if ln.strip()) > MAX_LINES:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"Paste up to {MAX_LINES} lines at a time")
     parsed = parse_lines(body.text, local_today(tz_offset))
     if not parsed:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Paste at least one line with an assignment name")
@@ -254,7 +256,7 @@ def _apply_breakdown(a: Assignment, kind: str | None, tz_offset: int) -> None:
     start = len(a.steps)
     a.steps.extend(
         Step(position=start + i, text=t, estimate_minutes=estimate_for(t))
-        for i, t in enumerate(break_down(a.title, a.notes, kind))
+        for i, t in enumerate(break_down(a.title, a.notes or "", kind))
     )
     _sync_done(a)
     _replan(a, tz_offset)

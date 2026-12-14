@@ -65,3 +65,25 @@ def test_import_rejects_empty_and_needs_login(client, headers):
     assert client.post("/assignments/import", json={"text": "  \n - \n"}, headers=headers).status_code == 422
     assert client.post("/assignments/import", json={"text": ""}, headers=headers).status_code == 422
     assert client.post("/assignments/import", json={"text": "x"}).status_code == 401
+
+
+def test_weekday_words_inside_titles_are_not_dates():
+    from datetime import date
+    from app.importer import parse_lines
+
+    out = parse_lines("Monte Carlo lab\nWedding speech draft", date(2026, 12, 14))
+    assert [p.title for p in out] == ["Monte Carlo lab", "Wedding speech draft"]
+    assert all(p.due is None for p in out)
+
+
+def test_weekday_next_to_date_is_removed_from_title():
+    from datetime import date
+    from app.importer import parse_lines
+
+    (p,) = parse_lines("Fri 12/18 Pset", date(2026, 12, 14))
+    assert p.title == "Pset"
+
+
+def test_too_many_lines_is_rejected(client, headers):
+    r = client.post("/assignments/import", json={"text": "\n".join(f"Task {i}" for i in range(41))}, headers=headers)
+    assert r.status_code == 422

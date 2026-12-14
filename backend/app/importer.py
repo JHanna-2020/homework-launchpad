@@ -23,7 +23,12 @@ _ORD = r"(?:st|nd|rd|th)?"
 RE_NUMERIC = re.compile(r"(?<![\d/])(\d{1,2})/(\d{1,2})(?:/(\d{2,4}))?(?![\d/])")
 RE_MONTH_DAY = re.compile(rf"\b{_MONTH}\.?\s+(\d{{1,2}}){_ORD}\b(?:,?\s+(20\d\d))?", re.I)
 RE_DAY_MONTH = re.compile(rf"\b(\d{{1,2}}){_ORD}\s+{_MONTH}\b\.?(?:,?\s+(20\d\d))?", re.I)
-RE_WEEKDAY = re.compile(r"\b(?:(next)\s+)?(mon|tue|wed|thu|fri|sat|sun)[a-z]*\b\.?", re.I)
+RE_WEEKDAY = re.compile(
+    r"\b(?:(next)\s+)?(mon(?:day)?|tue(?:s|sday)?|wed(?:nesday)?|thu(?:r|rs|rsday)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?)\b\.?",
+    re.I,
+)
+# A weekday written next to a numeric or month date ("Fri 12/18") belongs to that date.
+RE_WEEKDAY_BEFORE = re.compile(r"\b(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?,?\s*$", re.I)
 RE_RELATIVE = re.compile(r"\b(today|tonight|tomorrow)\b", re.I)
 RE_TIME = re.compile(r"\b(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b", re.I)
 RE_BULLET = re.compile(r"^\s*(?:[-*•]+|\d+[.)])\s+")
@@ -100,6 +105,10 @@ def parse_lines(text: str, today: date) -> list[Parsed]:
         if not line:
             continue
         d, span = _find_date(line, today)
+        if span:
+            lead = RE_WEEKDAY_BEFORE.search(line[: span[0]])
+            if lead and RE_WEEKDAY.fullmatch(lead.group(0).strip(" ,")):
+                span = (lead.start(), span[1])
         t, t_span = _find_time(line)
         # Remove the later span first so the earlier one's offsets stay valid.
         for s in sorted([x for x in (span, t_span) if x], reverse=True):
