@@ -404,6 +404,14 @@ def remove_partner(partner_id: int, user: User = Depends(current_user), db: Sess
         )
     ):
         db.delete(row)
+    # A removed partner's cheers go with the link.
+    for cheer in db.scalars(
+        select(Cheer).where(
+            ((Cheer.from_id == user.id) & (Cheer.to_id == partner_id))
+            | ((Cheer.from_id == partner_id) & (Cheer.to_id == user.id))
+        )
+    ):
+        db.delete(cheer)
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -417,6 +425,7 @@ def cheer_partner(
 ):
     if not social.are_partners(db, user.id, partner_id):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Not your partner")
+    _remember_tz(db, user, tz_offset)
     # The cheer belongs to the recipient's day, so they see it on their "today".
     today = local_today(db.get(User, partner_id).tz_offset)
     if db.scalar(select(Cheer.id).where(Cheer.from_id == user.id, Cheer.to_id == partner_id, Cheer.day == today)):
