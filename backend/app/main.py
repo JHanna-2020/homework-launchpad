@@ -16,6 +16,7 @@ from .auth import create_token, current_user, hash_password, verify_password
 from .breakdown import KINDS, break_down
 from .db import get_db
 from .frontend import mount_frontend
+from .importer import MAX_LINES, parse_lines
 from .commitments import is_kept, tally
 from .models import Assignment, Cheer, Commitment, FocusSession, Partnership, Step, StuckEvent, User
 from .planning import local_today, plan_dates, streak, to_local_date
@@ -153,6 +154,32 @@ def create_assignment(body: schemas.AssignmentCreate, user: User = Depends(curre
     return a
 
 
+@app.post("/assignments/import", response_model=list[schemas.AssignmentOut], status_code=status.HTTP_201_CREATED)
+def import_assignments(
+    body: schemas.ImportRequest,
+    tz_offset: int = TzOffset,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    """Paste a list (one assignment per line, dates optional) and get assignments with their steps."""
+    if sum(1 for ln in body.text.splitlines() if ln.strip()) > MAX_LINES:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"Paste up to {MAX_LINES} lines at a time")
+    parsed = parse_lines(body.text, local_today(tz_offset))
+    if not parsed:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Paste at least one line with an assignment name")
+    created = []
+    for p in parsed:
+        due = None
+        if p.due is not None:  # the line's time is the user's clock; store UTC
+            due = (p.due - timedelta(minutes=tz_offset)).replace(tzinfo=timezone.utc)
+        a = Assignment(user_id=user.id, title=p.title, due_at=due)
+        db.add(a)
+        _apply_breakdown(a, None, tz_offset)
+        created.append(a)
+    db.commit()
+    return created
+
+
 @app.patch("/assignments/{assignment_id}", response_model=schemas.AssignmentOut)
 def update_assignment(
     assignment_id: int,
@@ -217,18 +244,22 @@ def breakdown(
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"kind must be one of: {', '.join(KINDS)}")
     if a.steps and not replace:
         raise HTTPException(status.HTTP_409_CONFLICT, "Assignment already has steps (use replace=true)")
+    _apply_breakdown(a, kind, tz_offset)
+    db.commit()
+    return a
+
+
+def _apply_breakdown(a: Assignment, kind: str | None, tz_offset: int) -> None:
     # Finished steps hold the real-time data behind your pace factor and streak, so keep them.
     for step in [s for s in a.steps if not s.done]:
         a.steps.remove(step)
     start = len(a.steps)
     a.steps.extend(
         Step(position=start + i, text=t, estimate_minutes=estimate_for(t))
-        for i, t in enumerate(break_down(a.title, a.notes, kind))
+        for i, t in enumerate(break_down(a.title, a.notes or "", kind))
     )
     _sync_done(a)
     _replan(a, tz_offset)
-    db.commit()
-    return a
 
 
 @app.post("/assignments/{assignment_id}/replan", response_model=schemas.AssignmentOut)

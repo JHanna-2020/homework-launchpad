@@ -231,6 +231,10 @@ input[type=checkbox]:checked {
 .google[hidden] { display: none; }
 .google p { margin: 0; text-align: center; }
 
+textarea { width: 100%; padding: 10px 12px; border: 1.5px solid var(--rule); border-radius: var(--radius); font: inherit; background: #fff; color: var(--ink); resize: vertical; box-sizing: border-box; }
+textarea:hover { border-color: var(--graphite); }
+textarea:focus { border-color: var(--blue); }
+.row-buttons { display: flex; gap: 8px; flex-wrap: wrap; }
 /* quick due dates + skip link */
 .chips { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .chip { padding: 4px 12px; font-size: .85rem; font-weight: 500; background: var(--blue-soft); color: var(--blue); border-color: transparent; border-radius: 99px; }

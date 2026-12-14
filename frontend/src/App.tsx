@@ -20,6 +20,7 @@ import {
 import AssignmentCard from "./components/AssignmentCard";
 import AuthForm from "./components/AuthForm";
 import FocusTimer from "./components/FocusTimer";
+import PasteList from "./components/PasteList";
 import Welcome from "./components/Welcome";
 import StuckInsights from "./components/StuckInsights";
 import FriendsPanel from "./components/FriendsPanel";
@@ -233,6 +234,7 @@ function Dashboard({ onLogout, panel, onClosePanel }: { onLogout: () => void; pa
           ))}
         </div>
       </form>
+      <PasteList onAdded={reload} />
       {error && <p className="error" role="alert">{error}</p>}
 
       {items === null ? (
