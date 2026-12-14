@@ -89,6 +89,14 @@ export async function authenticate(mode: "login" | "register", email: string, pa
   localStorage.setItem("token", token);
 }
 
+export const getAuthConfig = () => request<{ google_client_id: string | null }>("/auth/config");
+
+export async function googleSignIn(credential: string) {
+  const data = await request<{ access_token: string }>("/auth/google", send("POST", { credential }));
+  token = data.access_token;
+  localStorage.setItem("token", token);
+}
+
 export const listAssignments = () => request<Assignment[]>("/assignments");
 export const createAssignment = (body: NewAssignment) => request<Assignment>("/assignments", send("POST", body));
 export const removeAssignment = (id: number) => request<void>(`/assignments/${id}`, send("DELETE"));
