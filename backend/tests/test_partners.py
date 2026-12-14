@@ -193,3 +193,12 @@ def test_omitting_tz_offset_does_not_reset_the_saved_one(client, headers):
     assert saved() == -360
     client.get("/stats", headers=headers)  # no tz_offset: must not overwrite
     assert saved() == -360
+
+
+def test_invite_code_is_single_use(client, headers):
+    h2 = second_user(client)
+    code = client.get("/invite", headers=h2).json()["code"]
+    assert client.post("/partners", json={"code": code}, headers=headers).status_code == 201
+    third = second_user(client, "third@example.com")
+    assert client.post("/partners", json={"code": code}, headers=third).status_code == 404  # used up
+    assert client.get("/invite", headers=h2).json()["code"] != code

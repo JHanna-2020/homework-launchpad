@@ -29,6 +29,10 @@ export default function FriendsPanel({ onClose }: { onClose: () => void }) {
 
   useEffect(() => {
     load();
+    // A friend may have used your code while the tab was in the background.
+    const onVisible = () => document.visibilityState === "visible" && load();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
   }, [load]);
 
   async function add(e: FormEvent) {
@@ -91,6 +95,8 @@ export default function FriendsPanel({ onClose }: { onClose: () => void }) {
           New code
         </button>
       </div>
+
+      <p className="muted small-print">Your code works once. When a friend uses it, it's replaced, so send each friend a new one.</p>
 
       <form className="inline" onSubmit={add}>
         <input placeholder="Enter a friend's code" value={entered} onChange={(e) => setEntered(e.target.value)} required minLength={4} />

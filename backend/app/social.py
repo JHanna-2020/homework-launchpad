@@ -26,13 +26,17 @@ def new_invite_code() -> str:
     return secrets.token_urlsafe(6).replace("_", "x").replace("-", "y")[:8].upper()
 
 
-def assign_invite_code(db: Session, user: User) -> str:
-    """Give the user a fresh unique code (replacing any old one, which stops working)."""
+def assign_invite_code(db: Session, user: User, commit: bool = True) -> str:
+    """Give the user a fresh unique code (replacing any old one, which stops working).
+
+    With commit=False the caller's transaction commits it together with its own changes.
+    """
     for _ in range(20):
         code = new_invite_code()
         if not db.scalar(select(User.id).where(User.invite_code == code)):
             user.invite_code = code
-            db.commit()
+            if commit:
+                db.commit()
             return code
     raise RuntimeError("could not generate a unique invite code")
 
