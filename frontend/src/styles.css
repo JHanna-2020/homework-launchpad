@@ -230,3 +230,11 @@ input[type=checkbox]:checked {
 .google { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
 .google[hidden] { display: none; }
 .google p { margin: 0; text-align: center; }
+
+.load-error {
+  border: 2px solid var(--ink, #14213d);
+  border-radius: 6px;
+  padding: 1rem;
+  margin: 1rem 0;
+}
+.load-error p { margin: 0 0 0.75rem; }
