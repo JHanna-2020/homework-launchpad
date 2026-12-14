@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { saveSettings } from "../api";
 
 const PRESETS = [30, 45, 60, 90, 120, 180, 240];
@@ -13,14 +13,20 @@ type Props = { dailyMinutes: number; onSaved: (minutes: number) => void; onClose
 
 export default function SettingsPanel({ dailyMinutes, onSaved, onClose }: Props) {
   const [error, setError] = useState("");
-  const options = PRESETS.includes(dailyMinutes) ? PRESETS : [...PRESETS, dailyMinutes].sort((a, b) => a - b);
+  // Local value so the dropdown reflects the choice immediately; reverted if saving fails.
+  const [value, setValue] = useState(dailyMinutes);
+  useEffect(() => setValue(dailyMinutes), [dailyMinutes]);
+  const options = PRESETS.includes(value) ? PRESETS : [...PRESETS, value].sort((a, b) => a - b);
 
   async function change(minutes: number) {
+    const previous = value;
+    setValue(minutes);
     setError("");
     try {
       const saved = await saveSettings(minutes);
       onSaved(saved.daily_minutes);
     } catch (err) {
+      setValue(previous);
       setError((err as Error).message);
     }
   }
@@ -30,7 +36,7 @@ export default function SettingsPanel({ dailyMinutes, onSaved, onClose }: Props)
       <h2>Settings</h2>
       <label className="kind">
         Homework time I can realistically give per day
-        <select value={dailyMinutes} onChange={(e) => change(Number(e.target.value))}>
+        <select value={value} onChange={(e) => change(Number(e.target.value))}>
           {options.map((m) => (
             <option key={m} value={m}>
               {label(m)}
