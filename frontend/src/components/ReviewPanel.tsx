@@ -6,10 +6,10 @@ function hours(m: number) {
   return h === 0 ? `${m} min` : `${h} h ${m % 60} min`;
 }
 
-function trend(now: number, before: number, unit: string) {
+function trend(now: number, before: number, unit: string, plural = unit + "s") {
   if (now === before) return `same as last week`;
   const diff = Math.abs(now - before);
-  return `${diff} ${unit} ${now > before ? "more" : "fewer"} than last week`;
+  return `${diff} ${diff === 1 ? unit : plural} ${now > before ? "more" : "fewer"} than last week`;
 }
 
 function promises(w: ReviewWeek) {
@@ -23,13 +23,18 @@ export default function ReviewPanel({ onClose }: { onClose: () => void }) {
     getReview().then(setReview).catch((e: Error) => setError(e.message));
   }, []);
 
-  if (error) return <section className="card"><p className="error">{error}</p></section>;
-  if (!review) return <section className="card"><p className="muted">Loading your week...</p></section>;
+  if (error || !review)
+    return (
+      <section className="card">
+        {error ? <p className="error">{error}</p> : <p className="muted">Loading your week...</p>}
+        <button className="secondary" onClick={onClose}>Close</button>
+      </section>
+    );
 
   const { this_week: w, last_week: p, days } = review;
   const max = Math.max(30, ...days.map((d) => d.minutes));
   const best = days.reduce((a, b) => (b.minutes > a.minutes ? b : a), days[0]);
-  const empty = w.minutes === 0 && w.steps_done === 0;
+  const empty = w.minutes === 0 && w.steps_done === 0 && w.promises_made === 0;
 
   return (
     <section className="card week">
@@ -56,17 +61,17 @@ export default function ReviewPanel({ onClose }: { onClose: () => void }) {
             <div>
               <dt>Focused</dt>
               <dd>{hours(w.minutes)}</dd>
-              <small>{trend(w.minutes, p.minutes, "min")}</small>
+              <small>{trend(w.minutes, p.minutes, "min", "min")}</small>
             </div>
             <div>
               <dt>Steps finished</dt>
               <dd>{w.steps_done}</dd>
-              <small>{trend(w.steps_done, p.steps_done, "steps")}</small>
+              <small>{trend(w.steps_done, p.steps_done, "step")}</small>
             </div>
             <div>
               <dt>Days you showed up</dt>
               <dd>{w.active_days} of 7</dd>
-              <small>{trend(w.active_days, p.active_days, "days")}</small>
+              <small>{trend(w.active_days, p.active_days, "day")}</small>
             </div>
             <div>
               <dt>Daily promises</dt>
