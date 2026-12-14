@@ -58,4 +58,4 @@ CI runs both on every pull request.
 - Generic "if-then" planning prompts aren't included: [one study of 177 undergraduates](https://pmc.ncbi.nlm.nih.gov/articles/PMC5608091) found that SMART goals and implementation intentions didn't significantly reduce academic procrastination. Starting small and being honest about time are the bets this app makes instead.
 - Streaks count a day if you either log focus time or finish a step, and an idle *today* doesn't break a streak that's still alive.
 
-See [ROADMAP.md](ROADMAP.md) for what's next and [DEPLOY.md](DEPLOY.md) for free hosting.
+See [ROADMAP.md](ROADMAP.md) for what's next and [DEPLOY.md](DEPLOY.md) for free one-service hosting (Render + Neon).
