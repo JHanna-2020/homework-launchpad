@@ -68,3 +68,12 @@ button.big { width: 100%; padding: 16px; font-size: 1.05rem; margin: 12px 0 0; }
 .pill.verdict-tight { background: #fff6e0; color: #9a6a00; }
 .pill.verdict-unrealistic, .pill.verdict-overdue { background: #fdecea; color: var(--danger); }
 .calibration { color: var(--muted); font-size: .9rem; margin: 4px 0 0; text-align: center; }
+.stuck-btn { font-size: .8rem; color: var(--muted); }
+.stuck-pick { flex-wrap: wrap; }
+.stuck-pick button { padding: 4px 10px; font-size: .82rem; }
+.rescue { margin: 0; padding: 10px 12px; border-radius: 8px; font-size: .9rem; background: var(--accent-soft); border-left: 4px solid var(--accent); }
+.insights h3 { margin: 0 0 8px; }
+.insights ul { list-style: none; padding: 0; margin: 0 0 8px; display: flex; flex-direction: column; gap: 6px; }
+.insights li { display: grid; grid-template-columns: 11rem 1fr 2rem; gap: 10px; align-items: center; font-size: .88rem; }
+.insights .muted { margin: 0; font-size: .88rem; }
+@media (max-width: 480px) { .insights li { grid-template-columns: 7rem 1fr 1.5rem; } }

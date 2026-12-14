@@ -1,5 +1,7 @@
 from datetime import date, datetime
 
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 
@@ -93,3 +95,19 @@ class AssignmentOut(BaseModel):
     done: bool
     created_at: datetime
     steps: list[StepOut] = []
+
+
+class StuckCreate(BaseModel):
+    reason: Literal["too_big", "unclear", "dreading", "tired", "distracted"]
+
+
+class StuckResult(BaseModel):
+    message: str
+    assignment: AssignmentOut
+
+
+class StuckInsights(BaseModel):
+    total: int
+    by_reason: dict[str, int]
+    top_reason: str | None
+    tip: str

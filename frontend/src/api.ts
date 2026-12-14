@@ -104,3 +104,16 @@ export const logFocus = (minutes: number, assignment_id: number | null, step_id:
   request<{ ok: boolean }>("/focus-sessions", send("POST", { minutes, assignment_id, step_id }));
 export const getReality = (dailyMinutes: number) => request<RealityReport>(`/reality?daily_minutes=${dailyMinutes}`);
 export const getStats = () => request<Stats>("/stats");
+
+export type StuckReason = "too_big" | "unclear" | "dreading" | "tired" | "distracted";
+export const STUCK_LABELS: Record<StuckReason, string> = {
+  too_big: "It's too big",
+  unclear: "I'm not sure what to do",
+  dreading: "I'm dreading it",
+  tired: "I'm drained",
+  distracted: "I keep getting pulled away",
+};
+export type StuckInsights = { total: number; by_reason: Record<StuckReason, number>; top_reason: StuckReason | null; tip: string };
+export const reportStuck = (stepId: number, reason: StuckReason) =>
+  request<{ message: string; assignment: Assignment }>(`/steps/${stepId}/stuck`, send("POST", { reason }));
+export const getStuckInsights = () => request<StuckInsights>("/stuck/insights");

@@ -12,6 +12,10 @@ A web app for students who put things off. Instead of a list of due dates, it tu
 
   ![Reality check](docs/screenshots/reality-check.png)
 
+- **Stuck rescue.** Every open step has a "Stuck?" button. Say why (too big, unclear, dreading it, drained, distracted) and the plan changes to fit that reason: a too-big step is split into three with a 5-minute opener, an unclear one gets a "define done" step first, dread gets an "ugly version" step, and so on. Reasons are logged, and after three you see what usually blocks you with a matching tip. Trackers mostly answer a missed step with a red overdue badge; this treats it as information. Rule-based, so it stays free. Code: `backend/app/stuck.py`.
+
+  ![Stuck rescue](docs/screenshots/stuck.png)
+
 - **Small first steps.** Pick an assignment type (essay, lab, exam, reading, presentation...) and get a breakdown whose first step takes about two minutes. No API key and no cost, because it's rule-based.
 - **Backward planning.** Steps are spread from today so the last one lands the day before the due date. A "Today's plan" list collects what's due now across all classes.
 - **Just start.** A 10-minute timer tied to a step. Time worked is logged to the step and feeds your pace factor and your streak.
@@ -50,6 +54,10 @@ CI runs both on every pull request.
 ## How the reality check works
 
 `backend/app/reality.py`: personal factor = total actual minutes / total estimated minutes over finished steps (clamped to 0.5x-4x, needs 3+ samples). For each open assignment, remaining estimated minutes x factor is compared with the time available before the due date at a daily budget (90 min/day by default). That gives the verdict and a "start by" date. Every rule is covered by unit tests.
+
+## How stuck rescue works
+
+`POST /steps/{id}/stuck` logs a `StuckEvent`, replaces or precedes the step with the rescue steps for that reason, and re-plans the schedule. `GET /stuck/insights` returns counts per reason and a tip for the most common one (needs 3+ events). Reasons come from the research on procrastination as a response to how a task feels, such as [this review of procrastination apps](https://pmc.ncbi.nlm.nih.gov/articles/PMC11888082), which found apps lean on planning and monitoring while cognitive and supportive techniques are underused.
 
 ## Notes on design choices
 

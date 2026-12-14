@@ -3,6 +3,8 @@ import {
   Assignment,
   RealityReport,
   Stats,
+  StuckInsights as StuckData,
+  getStuckInsights,
   createAssignment,
   getReality,
   getStats,
@@ -14,6 +16,7 @@ import {
 import AssignmentCard from "./components/AssignmentCard";
 import AuthForm from "./components/AuthForm";
 import FocusTimer from "./components/FocusTimer";
+import StuckInsights from "./components/StuckInsights";
 import TodayPlan from "./components/TodayPlan";
 
 // How much homework time you can realistically give a day. Make this a setting later.
@@ -23,6 +26,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
   const [items, setItems] = useState<Assignment[] | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);
   const [reality, setReality] = useState<RealityReport | null>(null);
+  const [stuckData, setStuckData] = useState<StuckData | null>(null);
   const [error, setError] = useState("");
   const [title, setTitle] = useState("");
   const [course, setCourse] = useState("");
@@ -31,7 +35,8 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
 
   const reload = useCallback(async () => {
     try {
-      const [list, s, r] = await Promise.all([listAssignments(), getStats(), getReality(DAILY_MINUTES)]);
+      const [list, s, r, st] = await Promise.all([listAssignments(), getStats(), getReality(DAILY_MINUTES), getStuckInsights()]);
+      setStuckData(st);
       setItems(list);
       setStats(s);
       setReality(r);
@@ -47,10 +52,11 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
 
   const replace = (a: Assignment) => {
     setItems((cur) => cur && cur.map((x) => (x.id === a.id ? a : x)));
-    Promise.all([getStats(), getReality(DAILY_MINUTES)])
-      .then(([s, r]) => {
+    Promise.all([getStats(), getReality(DAILY_MINUTES), getStuckInsights()])
+      .then(([s, r, st]) => {
         setStats(s);
         setReality(r);
+        setStuckData(st);
       })
       .catch(() => {});
   };
@@ -121,6 +127,8 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
       </button>
 
       <TodayPlan items={items ?? []} onStart={(label, assignmentId, stepId) => setTimer({ label, assignmentId, stepId })} />
+
+      <StuckInsights data={stuckData} />
 
       <form className="card row" onSubmit={add}>
         <input placeholder="What's due?" value={title} onChange={(e) => setTitle(e.target.value)} required />

@@ -10,8 +10,9 @@ from . import schemas
 from .auth import create_token, current_user, hash_password, verify_password
 from .breakdown import break_down
 from .db import get_db
-from .models import Assignment, FocusSession, Step, User
+from .models import Assignment, FocusSession, Step, StuckEvent, User
 from .planning import local_today, plan_dates, streak, to_local_date
+from .stuck import rescue, summarize
 from .reality import DEFAULT_DAILY_MINUTES, assess, calibration_factor, estimate_for
 
 app = FastAPI(title="Homework Launchpad")
@@ -204,6 +205,42 @@ def delete_step(step_id: int, user: User = Depends(current_user), db: Session = 
         s.position = i
     db.commit()
     return a
+
+
+# ---------- stuck rescue ----------
+
+
+@app.post("/steps/{step_id}/stuck", response_model=schemas.StuckResult)
+def stuck(
+    step_id: int,
+    body: schemas.StuckCreate,
+    tz_offset: int = TzOffset,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    """"I can't start this." Log why, then swap in a fix that matches the reason."""
+    step = _owned_step(db, user, step_id)
+    if step.done:
+        raise HTTPException(status.HTTP_409_CONFLICT, "That step is already done")
+    a = step.assignment
+    fix = rescue(body.reason, step.text, step.estimate_minutes)
+    new = [Step(text=t, estimate_minutes=m) for t, m in fix.new_steps]
+    steps = list(a.steps)
+    at = steps.index(step)
+    steps[at : at + (1 if fix.replace_original else 0)] = new  # replace the step, or slot in before it
+    a.steps[:] = steps
+    for i, s in enumerate(a.steps):
+        s.position = i
+    _replan(a, tz_offset)
+    db.add(StuckEvent(user_id=user.id, assignment_id=a.id, reason=body.reason))
+    db.commit()
+    return schemas.StuckResult(message=fix.message, assignment=a)
+
+
+@app.get("/stuck/insights", response_model=schemas.StuckInsights)
+def stuck_insights(user: User = Depends(current_user), db: Session = Depends(get_db)):
+    reasons = list(db.scalars(select(StuckEvent.reason).where(StuckEvent.user_id == user.id)))
+    return summarize(reasons).__dict__
 
 
 # ---------- focus sessions and streak ----------
