@@ -226,3 +226,7 @@ input[type=checkbox]:checked {
 .insights li { display: grid; grid-template-columns: 11rem 1fr 2rem; gap: 10px; align-items: center; font-size: .88rem; }
 .insights .muted { margin: 0; font-size: .88rem; }
 @media (max-width: 480px) { .insights li { grid-template-columns: 7rem 1fr 1.5rem; } }
+
+.google { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+.google[hidden] { display: none; }
+.google p { margin: 0; text-align: center; }

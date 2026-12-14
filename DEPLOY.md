@@ -23,6 +23,22 @@ two free accounts. Free-tier limits and signup requirements (including whether a
 
 Migrations run automatically on every start (`alembic upgrade head`).
 
+## Sign in with Google (optional)
+
+The login page shows a "Continue with Google" button once the server knows a Google client ID. Email and password login keeps working. Google-verified emails are matched to an existing account with the same email, or a new account is created. This uses Google's sign-in button, so you only need a **client ID** (it is public). There is **no client secret** and **no redirect URI** to set up. It costs nothing.
+
+1. Go to the [Google Cloud console](https://console.cloud.google.com) and create a project (any name, for example `homework-launchpad`).
+2. Open **APIs & Services → OAuth consent screen** (newer consoles call it **Google Auth Platform**) and press **Get started**. App name: `Homework Launchpad`; user support email and developer contact: yours; Audience: **External**. Under **Authorized domains** add `onrender.com` only if the console asks for one.
+3. Under **Audience**, press **Publish app** (status "In production"). Basic sign-in (email and profile) needs no Google review. If you leave it in "Testing", only the test users you list can sign in.
+4. Open **Clients** (or **Credentials → Create credentials → OAuth client ID**), choose **Web application**, and fill in:
+   - **Authorized JavaScript origins**: `https://homework-launchpad.onrender.com` (use your real Render URL, no trailing slash), and for trying it locally `http://localhost:5173` and `http://localhost`.
+   - **Authorized redirect URIs**: leave empty.
+5. Press **Create** and copy the **Client ID** (it ends in `.apps.googleusercontent.com`).
+6. In Render, open your service → **Environment** → add `GOOGLE_CLIENT_ID` = that client ID → **Save**. Render redeploys. Open the site; the Google button appears above the email form.
+
+Changes to origins can take a few minutes to start working. If the button shows but Google says `origin_mismatch` or "Error 400", the URL in your browser isn't in the Authorized JavaScript origins list exactly (check `https`, no trailing slash, and the port when local).
+To run it locally, put `GOOGLE_CLIENT_ID` in the environment of the backend before starting it; without it the button simply doesn't appear.
+
 ## Keeping it awake (optional)
 
 The free service sleeps when nobody visits. For an interview, open it a minute beforehand.

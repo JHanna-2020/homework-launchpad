@@ -10,6 +10,14 @@ class Credentials(BaseModel):
     password: str = Field(min_length=8, max_length=128)
 
 
+class GoogleCredential(BaseModel):
+    credential: str = Field(min_length=20, max_length=5000)
+
+
+class AuthConfig(BaseModel):
+    google_client_id: str | None
+
+
 class Token(BaseModel):
     access_token: str
     token_type: str = "bearer"

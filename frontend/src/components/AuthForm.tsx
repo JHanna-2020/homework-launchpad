@@ -1,5 +1,6 @@
 import { FormEvent, useState } from "react";
 import { authenticate } from "../api";
+import GoogleButton from "./GoogleButton";
 
 export default function AuthForm({ onDone }: { onDone: () => void }) {
   const [mode, setMode] = useState<"login" | "register">("login");
@@ -27,6 +28,7 @@ export default function AuthForm({ onDone }: { onDone: () => void }) {
       <p className="tagline">Stop staring at the assignment. Take the first small step.</p>
       <form className="card" onSubmit={submit}>
         <h2>{mode === "login" ? "Welcome back" : "Create your account"}</h2>
+        <GoogleButton onDone={onDone} />
         <input type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} required />
         <input
           type="password"
