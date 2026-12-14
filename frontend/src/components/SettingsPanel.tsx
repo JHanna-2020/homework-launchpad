@@ -106,7 +106,7 @@ export default function SettingsPanel({ settings, onSaved, onClose }: Props) {
         <button className="secondary" onClick={download}>Download my data</button>
         <p className="muted small-print">Your assignments, steps, focus time and promises as a JSON file. It never includes your password or your friends.</p>
       </div>
-      {error && <p className="error">{error}</p>}
+      {error && <p className="error" role="alert">{error}</p>}
       <button className="secondary" onClick={onClose}>
         Done
       </button>

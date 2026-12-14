@@ -105,6 +105,7 @@ export async function googleSignIn(credential: string) {
 
 export const listAssignments = () => request<Assignment[]>("/assignments");
 export const createAssignment = (body: NewAssignment) => request<Assignment>("/assignments", send("POST", body));
+export const importAssignments = (text: string) => request<Assignment[]>("/assignments/import", send("POST", { text }));
 export const removeAssignment = (id: number) => request<void>(`/assignments/${id}`, send("DELETE"));
 export const breakDown = (id: number, replace = false, kind = "") =>
   request<Assignment>(`/assignments/${id}/breakdown?replace=${replace}${kind ? `&kind=${kind}` : ""}`, send("POST"));

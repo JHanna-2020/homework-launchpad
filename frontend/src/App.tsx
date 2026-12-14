@@ -1,4 +1,4 @@
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import {
   Assignment,
   Commitment,
@@ -20,11 +20,14 @@ import {
 import AssignmentCard from "./components/AssignmentCard";
 import AuthForm from "./components/AuthForm";
 import FocusTimer from "./components/FocusTimer";
+import PasteList from "./components/PasteList";
+import Welcome from "./components/Welcome";
 import StuckInsights from "./components/StuckInsights";
 import FriendsPanel from "./components/FriendsPanel";
 import OneThing from "./components/OneThing";
 import SettingsPanel from "./components/SettingsPanel";
 import ReviewPanel from "./components/ReviewPanel";
+import { dueInDays, daysToFriday } from "./dates";
 import TodayPlan from "./components/TodayPlan";
 
 type Panel = "settings" | "friends" | null;
@@ -33,6 +36,7 @@ function Dashboard({ onLogout, panel, onClosePanel }: { onLogout: () => void; pa
   const [items, setItems] = useState<Assignment[] | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);
   const [showWeek, setShowWeek] = useState(false);
+  const titleInput = useRef<HTMLInputElement>(null);
   const [reality, setReality] = useState<RealityReport | null>(null);
   const [stuckData, setStuckData] = useState<StuckData | null>(null);
   const [commitment, setCommitment] = useState<Commitment | null>(null);
@@ -100,6 +104,7 @@ function Dashboard({ onLogout, panel, onClosePanel }: { onLogout: () => void; pa
       setCourse("");
       setDue("");
       await reload();
+      titleInput.current?.focus();
     } catch (err) {
       setError((err as Error).message);
     }
@@ -179,12 +184,14 @@ function Dashboard({ onLogout, panel, onClosePanel }: { onLogout: () => void; pa
       {stats && stats.calibration_samples < 3 && (
         <p className="calibration">Finish a few steps and log how long they took. The reality check learns your real pace.</p>
       )}
-      {stats && (
+      {stats && (items?.length ?? 0) > 0 && (
         <button className="link week-link" aria-expanded={showWeek} onClick={() => setShowWeek((v) => !v)}>
           {showWeek ? "Hide your week" : "See your week"}
         </button>
       )}
       {showWeek && <ReviewPanel onClose={() => setShowWeek(false)} />}
+
+      {items !== null && items.length === 0 && <Welcome onAdded={reload} onError={setError} />}
 
       <OneThing
         commitment={commitment}
@@ -199,20 +206,35 @@ function Dashboard({ onLogout, panel, onClosePanel }: { onLogout: () => void; pa
         onError={setError}
       />
 
-      <button className="big" onClick={startMostUrgent}>
-        I don't know where to start. Give me 10 minutes.
-      </button>
+      {(items?.length ?? 0) > 0 && (
+        <button className="big" onClick={startMostUrgent}>
+          I don't know where to start. Give me 10 minutes.
+        </button>
+      )}
 
       <TodayPlan items={items ?? []} onStart={(label, assignmentId, stepId) => setTimer({ label, assignmentId, stepId })} />
 
       <StuckInsights data={stuckData} />
 
       <form className="card row" onSubmit={add}>
-        <input placeholder="What's due? e.g. Verilog lab 3" value={title} onChange={(e) => setTitle(e.target.value)} required />
-        <input placeholder="Course" value={course} onChange={(e) => setCourse(e.target.value)} />
+        <input ref={titleInput} placeholder="What's due? e.g. Verilog lab 3" aria-label="Assignment title" value={title} onChange={(e) => setTitle(e.target.value)} required />
+        <input placeholder="Course" aria-label="Course" value={course} onChange={(e) => setCourse(e.target.value)} />
         <input type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} aria-label="Due date" />
         <button type="submit">Add</button>
+        <div className="chips" role="group" aria-label="Quick due dates">
+          {[
+            ["Tomorrow", 1],
+            ["In 3 days", 3],
+            ["Friday", daysToFriday()],
+            ["In a week", 7],
+          ].map(([label, n]) => (
+            <button key={label} type="button" className="chip" onClick={() => setDue(dueInDays(n as number))}>
+              {label}
+            </button>
+          ))}
+        </div>
       </form>
+      <PasteList onAdded={reload} />
       {error && items !== null && <p className="error" role="alert">{error}</p>}
 
       {items === null ? (
@@ -278,7 +300,8 @@ export default function App() {
   const handleLogout = useCallback(() => setAuthed(false), []);
 
   return (
-    <main>
+    <main id="main">
+      <a className="skip" href="#main">Skip to content</a>
       <header>
         <h1>Homework Launchpad</h1>
         {authed && (
