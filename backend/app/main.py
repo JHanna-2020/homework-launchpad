@@ -249,6 +249,7 @@ def log_focus(
     user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ):
+    _remember_tz(db, user, tz_offset)
     if body.assignment_id is not None:
         _owned(db, user, body.assignment_id)
     if body.step_id is not None:
@@ -289,6 +290,7 @@ def _today_commitment(db: Session, user: User, today: date) -> Commitment | None
 
 @app.get("/commitment", response_model=schemas.CommitmentOut | None)
 def get_commitment(tz_offset: int = TzOffset, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    _remember_tz(db, user, tz_offset)
     c = _today_commitment(db, user, local_today(tz_offset))
     # A promise whose step was deleted is shown as "not picked yet" so you can choose again.
     return _commitment_out(c) if c and c.step else None
@@ -302,6 +304,7 @@ def put_commitment(
     db: Session = Depends(get_db),
 ):
     """Pick the one step you'll do today. Choosing again replaces today's pick."""
+    _remember_tz(db, user, tz_offset)
     step = _owned_step(db, user, body.step_id)
     if step.done:
         raise HTTPException(status.HTTP_409_CONFLICT, "That step is already finished")
@@ -461,6 +464,8 @@ def get_settings(user: User = Depends(current_user)):
 
 @app.put("/settings", response_model=schemas.Settings)
 def put_settings(body: schemas.SettingsUpdate, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    if "daily_minutes" in body.model_fields_set and body.daily_minutes is None:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "daily_minutes can't be null")
     if body.daily_minutes is not None:
         user.daily_minutes = body.daily_minutes
     if body.display_name is not None:
@@ -477,6 +482,7 @@ def reality(
     db: Session = Depends(get_db),
 ):
     """Is each open assignment doable in the time you have, given how long *you* really take?"""
+    _remember_tz(db, user, tz_offset)
     if daily_minutes is None:
         daily_minutes = user.daily_minutes
     factor, samples = _calibration(db, user)
