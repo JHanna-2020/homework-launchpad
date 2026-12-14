@@ -1,0 +1,16 @@
+:root { font-family: system-ui, sans-serif; color: #1c1c28; background: #f5f6fa; }
+body { margin: 0; }
+main { max-width: 720px; margin: 0 auto; padding: 24px 16px; }
+header { display: flex; justify-content: space-between; align-items: center; }
+.card { background: #fff; border-radius: 12px; padding: 16px; margin: 16px 0; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+.card.row { flex-direction: row; flex-wrap: wrap; }
+.card.row input:first-child { flex: 1 1 200px; }
+input { padding: 10px; border: 1px solid #ccd; border-radius: 8px; font: inherit; }
+button { padding: 10px 16px; border: 0; border-radius: 8px; background: #4f46e5; color: #fff; font: inherit; cursor: pointer; }
+button.link { background: none; color: #4f46e5; padding: 4px 8px; }
+.list { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.list li { background: #fff; border-radius: 10px; padding: 12px; display: flex; align-items: center; gap: 12px; }
+.list li.done .grow { text-decoration: line-through; color: #889; }
+.list .empty { color: #889; justify-content: center; }
+.grow { flex: 1; }
+.error { color: #c0392b; margin: 0; }
