@@ -10,7 +10,11 @@ from sqlalchemy.orm import Session
 from .db import get_db
 from .models import User
 
-SECRET_KEY = os.getenv("SECRET_KEY", "dev-only-change-me")
+_DEV_KEY = "dev-only-change-me"
+SECRET_KEY = os.getenv("SECRET_KEY") or _DEV_KEY
+if SECRET_KEY == _DEV_KEY and not os.getenv("DATABASE_URL", "sqlite").startswith("sqlite"):
+    # A real database with the public dev key would let anyone forge login tokens.
+    raise RuntimeError("Set SECRET_KEY (for example: openssl rand -hex 32) before running against a real database")
 ALGORITHM = "HS256"
 TOKEN_HOURS = 24 * 7
 

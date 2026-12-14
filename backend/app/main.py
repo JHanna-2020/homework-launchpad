@@ -4,6 +4,7 @@ from datetime import date
 from fastapi import Depends, FastAPI, HTTPException, Query, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from . import schemas
@@ -17,7 +18,7 @@ from .stuck import rescue, summarize
 
 app = FastAPI(title="Homework Launchpad")
 
-origins = os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",")
+origins = [o.strip() for o in os.getenv("CORS_ORIGINS", "http://localhost:5173").split(",") if o.strip()]
 app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["*"], allow_headers=["*"])
 
 # The browser sends its UTC offset in minutes (positive = ahead of UTC) so "today",
@@ -40,7 +41,11 @@ def register(body: schemas.Credentials, db: Session = Depends(get_db)):
         raise HTTPException(status.HTTP_409_CONFLICT, "Email already registered")
     user = User(email=email, password_hash=hash_password(body.password))
     db.add(user)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:  # a concurrent signup won the race
+        db.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, "Email already registered")
     return schemas.Token(access_token=create_token(user.id))
 
 
@@ -95,7 +100,10 @@ def update_assignment(
     db: Session = Depends(get_db),
 ):
     a = _owned(db, user, assignment_id)
-    for key, value in body.model_dump(exclude_unset=True).items():
+    changes = body.model_dump(exclude_unset=True)
+    if any(changes.get(k, "") is None for k in ("title", "course", "notes", "done")):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "title, course, notes and done cannot be null")
+    for key, value in changes.items():
         setattr(a, key, value)
     db.commit()
     return a
