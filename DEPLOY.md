@@ -1,7 +1,7 @@
-# Deploy it for free (about 15 minutes, no credit card)
+# Deploy it for free (about 15 minutes)
 
 The repo ships as **one** web service: the API also serves the built website, so you only need
-two free accounts. Free-tier limits change, so check each pricing page if something looks off.
+two free accounts. Free-tier limits and signup requirements (including whether a card is asked for) change, so check each pricing page.
 
 | Part | Where | Notes |
 |---|---|---|
@@ -11,8 +11,8 @@ two free accounts. Free-tier limits change, so check each pricing page if someth
 ## Steps
 
 1. **Database.** Create a free project at [neon.tech](https://neon.tech) (or Supabase) and copy its connection string.
-   Change the start so it reads `postgresql+psycopg://USER:PASSWORD@HOST/DB?sslmode=require`.
-2. **Render.** New → **Blueprint** → pick this repo. Render reads `render.yaml` and builds the `Dockerfile`.
+   The string it gives you starts with `postgresql://`. **Replace that with `postgresql+psycopg://`** and make sure it ends with `?sslmode=require`, e.g. `postgresql+psycopg://USER:PASSWORD@HOST/DB?sslmode=require`.
+2. **Render.** You only need one **Web Service** (Free instance type); no Render Postgres, Static Site, or Cron Job. New → **Blueprint** → pick this repo. Render reads `render.yaml` and builds the `Dockerfile`.
 3. When asked, paste the connection string as `DATABASE_URL`. `SECRET_KEY` is generated for you.
 4. Open the URL Render gives you. Sign up, add an assignment, done.
 5. Put the live URL at the top of the README and on your resume.

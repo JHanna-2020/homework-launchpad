@@ -3,24 +3,63 @@ from fastapi.testclient import TestClient
 
 from app.frontend import mount_frontend
 
-
-def test_no_build_means_nothing_is_mounted(tmp_path):
-    app = FastAPI()
-    assert mount_frontend(app, tmp_path) is False
+HTML = {"accept": "text/html"}
 
 
-def test_build_is_served_and_api_routes_still_win(tmp_path):
+def build_site(tmp_path):
     (tmp_path / "index.html").write_text("<h1>Launchpad</h1>")
-    (tmp_path / "app.js").write_text("console.log(1)")
+    (tmp_path / "assets").mkdir()
+    (tmp_path / "assets" / "app.js").write_text("console.log(1)")
+    (tmp_path / "robots.txt").write_text("User-agent: *")
     app = FastAPI()
 
     @app.get("/health")
     def health():
         return {"status": "ok"}
 
+    @app.post("/things")
+    def things():
+        return {"ok": True}
+
     assert mount_frontend(app, tmp_path) is True
-    c = TestClient(app)
+    return TestClient(app, follow_redirects=False)
+
+
+def test_no_build_means_nothing_is_mounted(tmp_path):
+    assert mount_frontend(FastAPI(), tmp_path) is False
+
+
+def test_site_assets_and_api_coexist(tmp_path):
+    c = build_site(tmp_path)
     assert "Launchpad" in c.get("/").text
-    assert c.get("/app.js").status_code == 200
+    assert c.get("/assets/app.js").status_code == 200
     assert c.get("/health").json() == {"status": "ok"}
-    assert c.get("/nope.js").status_code == 404
+
+
+def test_browser_deep_links_fall_back_to_index(tmp_path):
+    c = build_site(tmp_path)
+    assert "Launchpad" in c.get("/some/deep/link", headers=HTML).text
+    assert c.get("/robots.txt", headers=HTML).text == "User-agent: *"
+
+
+def test_api_clients_still_get_json_errors(tmp_path):
+    c = build_site(tmp_path)
+    r = c.get("/nope", headers={"accept": "application/json"})
+    assert r.status_code == 404 and r.json() == {"detail": "Not Found"}
+    assert c.post("/missing").status_code == 404  # not 405 from a root mount
+    assert c.get("/things").status_code == 405  # real route, wrong method
+
+
+def test_trailing_slash_redirects_still_work(tmp_path):
+    c = build_site(tmp_path)
+    r = c.get("/health/")
+    assert r.status_code == 307 and r.headers["location"].endswith("/health")
+
+
+def test_cannot_escape_the_site_directory(tmp_path):
+    site = tmp_path / "site"
+    site.mkdir()
+    (tmp_path / "secret.txt").write_text("top secret")
+    c = build_site(site)
+    r = c.get("/..%2fsecret.txt", headers=HTML)
+    assert "top secret" not in r.text
