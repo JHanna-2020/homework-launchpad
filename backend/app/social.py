@@ -117,8 +117,6 @@ def activity(db: Session, user_id: int, today: date) -> tuple[int, int, int]:
 
 def one_thing_status(db: Session, user_id: int, today: date) -> str:
     c = db.scalar(select(Commitment).where(Commitment.user_id == user_id, Commitment.day == today))
-    if c is None:
+    if c is None or c.step is None:  # no promise, or its step was deleted
         return "none"
-    if is_kept(c):
-        return "kept"
-    return "pending" if c.step is not None else "none"
+    return "kept" if is_kept(c) else "pending"
