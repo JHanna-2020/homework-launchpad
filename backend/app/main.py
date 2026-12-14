@@ -247,6 +247,7 @@ def log_focus(
     user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ):
+    _remember_tz(db, user, tz_offset)
     if body.assignment_id is not None:
         _owned(db, user, body.assignment_id)
     if body.step_id is not None:
@@ -287,6 +288,7 @@ def _today_commitment(db: Session, user: User, today: date) -> Commitment | None
 
 @app.get("/commitment", response_model=schemas.CommitmentOut | None)
 def get_commitment(tz_offset: int = TzOffset, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    _remember_tz(db, user, tz_offset)
     c = _today_commitment(db, user, local_today(tz_offset))
     # A promise whose step was deleted is shown as "not picked yet" so you can choose again.
     return _commitment_out(c) if c and c.step else None
@@ -300,6 +302,7 @@ def put_commitment(
     db: Session = Depends(get_db),
 ):
     """Pick the one step you'll do today. Choosing again replaces today's pick."""
+    _remember_tz(db, user, tz_offset)
     step = _owned_step(db, user, body.step_id)
     if step.done:
         raise HTTPException(status.HTTP_409_CONFLICT, "That step is already finished")
@@ -475,6 +478,7 @@ def reality(
     db: Session = Depends(get_db),
 ):
     """Is each open assignment doable in the time you have, given how long *you* really take?"""
+    _remember_tz(db, user, tz_offset)
     if daily_minutes is None:
         daily_minutes = user.daily_minutes
     factor, samples = _calibration(db, user)
