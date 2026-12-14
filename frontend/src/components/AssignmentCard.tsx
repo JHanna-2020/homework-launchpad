@@ -11,6 +11,21 @@ type Props = {
   onError: (msg: string) => void;
 };
 
+const KIND_LABELS: Record<string, string> = {
+  coding: "Coding / programming",
+  hardware: "Hardware / circuits / FPGA",
+  debugging: "Debugging",
+  lab_report: "Lab report",
+  problem_set: "Problem set",
+  exam: "Exam study",
+  group: "Group project",
+  reading: "Reading",
+  presentation: "Presentation",
+  discussion: "Discussion post",
+  writing: "Essay / paper",
+  project: "Other project",
+};
+
 const VERDICT_LABEL: Record<string, string> = {
   ok: "On track",
   tight: "Tight",
@@ -18,10 +33,27 @@ const VERDICT_LABEL: Record<string, string> = {
   overdue: "Overdue",
 };
 
+function KindPicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return (
+    <label className="kind">
+      Type
+      <select value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="">Auto-detect</option>
+        {Object.entries(KIND_LABELS).map(([k, label]) => (
+          <option key={k} value={k}>
+            {label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 export default function AssignmentCard({ a, reality, onChange, onRemoved, onStart, onError }: Props) {
   const [open, setOpen] = useState(false);
   const [asking, setAsking] = useState<number | null>(null);
   const [actual, setActualText] = useState("");
+  const [kind, setKind] = useState("");
   const [text, setText] = useState("");
   const done = a.steps.filter((s) => s.done).length;
   const due = a.due_at ? dueLabel(a.due_at) : null;
@@ -77,7 +109,10 @@ export default function AssignmentCard({ a, reality, onChange, onRemoved, onStar
             </p>
           )}
           {a.steps.length === 0 ? (
-            <button onClick={() => run(() => breakDown(a.id))}>Break it into small steps</button>
+            <div className="actions">
+              <button onClick={() => run(() => breakDown(a.id, false, kind))}>Break it into small steps</button>
+              <KindPicker value={kind} onChange={setKind} />
+            </div>
           ) : (
             <ul className="steps">
               {a.steps.map((s) => (
@@ -153,9 +188,10 @@ export default function AssignmentCard({ a, reality, onChange, onRemoved, onStar
                 <button className="secondary" onClick={() => run(() => replan(a.id))}>
                   Re-plan from today
                 </button>
-                <button className="secondary" onClick={() => run(() => breakDown(a.id, true))}>
+                <button className="secondary" onClick={() => run(() => breakDown(a.id, true, kind))}>
                   Start over
                 </button>
+                <KindPicker value={kind} onChange={setKind} />
               </>
             )}
             <button

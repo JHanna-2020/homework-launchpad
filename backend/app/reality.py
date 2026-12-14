@@ -14,8 +14,8 @@ DEFAULT_DAILY_MINUTES = 90
 MIN_SAMPLES = 3  # finished steps needed before we trust the personal factor
 FACTOR_RANGE = (0.5, 4.0)
 
-_TINY = re.compile(r"\b(submit|post|proofread|check formatting|email)\b|^(write|open|list|find) .{0,50}$", re.I)
-_HEAVY = re.compile(r"\b(draft|work through|solve|study|practice|read the first|finish the rest|fill in|polish)\b", re.I)
+_TINY = re.compile(r"\b(submit|post|proofread|check formatting|email|message|readme|commit|hello world|stubs?)\b|^(write|open|list|find|sketch) .{0,50}$", re.I)
+_HEAVY = re.compile(r"\b(draft|work through|solve|study|practice|read the first|finish the rest|fill in|polish|do the rest|simulate|debug|get the easiest part|build or write|attempt|redo|merge everyone|do your own piece|make the tables)\b", re.I)
 
 
 def estimate_for(text: str) -> int:

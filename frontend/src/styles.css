@@ -68,3 +68,5 @@ button.big { width: 100%; padding: 16px; font-size: 1.05rem; margin: 12px 0 0; }
 .pill.verdict-tight { background: #fff6e0; color: #9a6a00; }
 .pill.verdict-unrealistic, .pill.verdict-overdue { background: #fdecea; color: var(--danger); }
 .calibration { color: var(--muted); font-size: .9rem; margin: 4px 0 0; text-align: center; }
+.kind { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: .85rem; }
+.kind select { padding: 8px; border: 1px solid var(--line); border-radius: 8px; font: inherit; background: #fff; }

@@ -41,7 +41,43 @@ def test_streak_survives_an_idle_today_but_not_a_gap():
     assert streak(set(), TODAY) == 0
 
 
-def test_breakdown_matches_assignment_type():
-    assert "outline" in " ".join(break_down("English essay draft")).lower()
-    assert "practice" in " ".join(break_down("Midterm exam")).lower()
-    assert len(break_down("Something unusual")) >= 3
+def first_step_kind(title):
+    from app.breakdown import TEMPLATES
+    steps = break_down(title)
+    return next(k for k, (_, t) in TEMPLATES.items() if t == steps) if steps != break_down("zzz") else "default"
+
+
+def test_breakdown_detects_computer_engineering_coursework():
+    cases = {
+        "Verilog lab 3": "hardware",
+        "Arduino sensor circuit": "hardware",
+        "ECE 2300 Lab 5 report": "lab_report",
+        "Fix segfault in linked list": "debugging",
+        "Data structures lab 4": "coding",
+        "Operating systems project 2": "coding",
+        "Compilers assignment 3": "coding",
+        "Discrete math problem set 6": "problem_set",
+        "HW 7": "problem_set",
+        "Group project milestone": "group",
+        "Digital logic midterm": "hardware",
+        "Midterm exam study": "exam",
+        "English essay draft": "writing",
+        "Read chapter 9": "reading",
+        "Something unusual": "default",
+    }
+    for title, kind in cases.items():
+        assert first_step_kind(title) == kind, title
+
+
+def test_every_template_starts_small_and_is_nonempty():
+    from app.breakdown import TEMPLATES
+    for kind, (_, steps) in TEMPLATES.items():
+        assert 4 <= len(steps) <= 9, kind
+        assert all(len(t) <= 300 for t in steps), kind
+
+
+def test_forced_kind_overrides_guess():
+    assert break_down("English essay", kind="hardware") != break_down("English essay")
+    import pytest
+    with pytest.raises(ValueError):
+        break_down("x", kind="nope")
