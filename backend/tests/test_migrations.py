@@ -24,6 +24,8 @@ def test_migrations_work_on_a_pre_alembic_database(tmp_path):
     url = f"sqlite:///{tmp_path / 'old.db'}"
     engine = create_engine(url)
     Base.metadata.create_all(engine, tables=[Base.metadata.tables["users"], Base.metadata.tables["assignments"]])
+    with engine.begin() as conn:  # Step 1's users table had no daily_minutes column
+        conn.exec_driver_sql("ALTER TABLE users DROP COLUMN daily_minutes")
     env = {**os.environ, "DATABASE_URL": url}
     subprocess.run([sys.executable, "-m", "alembic", "upgrade", "head"], cwd=BACKEND, env=env, check=True)
     assert set(Base.metadata.tables) <= set(inspect(create_engine(url)).get_table_names())

@@ -93,3 +93,9 @@ class AssignmentOut(BaseModel):
     done: bool
     created_at: datetime
     steps: list[StepOut] = []
+
+
+class Settings(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    daily_minutes: int = Field(ge=15, le=720)

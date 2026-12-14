@@ -17,6 +17,8 @@ class User(Base):
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True)
     password_hash: Mapped[str] = mapped_column(String(255))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    # Minutes of homework you can realistically do per day; drives the reality check.
+    daily_minutes: Mapped[int] = mapped_column(default=90, server_default="90")
 
     assignments: Mapped[list["Assignment"]] = relationship(back_populates="owner", cascade="all, delete-orphan")
 

@@ -102,5 +102,9 @@ export const setEstimate = (id: number, estimate_minutes: number) =>
 export const removeStep = (id: number) => request<Assignment>(`/steps/${id}`, send("DELETE"));
 export const logFocus = (minutes: number, assignment_id: number | null, step_id: number | null = null) =>
   request<{ ok: boolean }>("/focus-sessions", send("POST", { minutes, assignment_id, step_id }));
-export const getReality = (dailyMinutes: number) => request<RealityReport>(`/reality?daily_minutes=${dailyMinutes}`);
+export const getReality = () => request<RealityReport>("/reality");
 export const getStats = () => request<Stats>("/stats");
+
+export const getSettings = () => request<{ daily_minutes: number }>("/settings");
+export const saveSettings = (daily_minutes: number) =>
+  request<{ daily_minutes: number }>("/settings", send("PUT", { daily_minutes }));
