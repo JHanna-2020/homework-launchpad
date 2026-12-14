@@ -178,7 +178,7 @@ input[type=checkbox]:checked {
 .partner:first-child { border-top: 0; }
 
 /* focus timer: the page clears and the clock takes over */
-.overlay { position: fixed; inset: 0; background: var(--paper) linear-gradient(var(--grid) 1px, transparent 1px) 0 0 / 24px 24px, linear-gradient(90deg, var(--grid) 1px, transparent 1px) 0 0 / 24px 24px; display: grid; place-items: center; padding: 16px; z-index: 10; }
+.overlay { position: fixed; inset: 0; background-color: var(--paper); background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px); background-size: 24px 24px; display: grid; place-items: center; padding: 16px; z-index: 10; }
 .timer { width: min(560px, 100%); text-align: left; display: flex; flex-direction: column; gap: 16px; }
 .timer h2 { font-size: clamp(1.3rem, 4vw, 1.8rem); line-height: 1.25; }
 .timer .muted { margin: 0; }
@@ -188,7 +188,7 @@ input[type=checkbox]:checked {
 
 @media (max-width: 520px) {
   main { padding: 20px 14px 64px; }
-  h1 { font-size: .95rem; }
+  header h1 { font-size: 1rem; }
   header { gap: 4px; }
   header button.link { padding: 6px 5px; font-size: .85rem; }
   .stats b { font-size: 1.7rem; }
