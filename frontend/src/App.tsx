@@ -1,71 +1,38 @@
-import { FormEvent, useEffect, useState } from "react";
-import {
-  Assignment,
-  authenticate,
-  createAssignment,
-  hasToken,
-  listAssignments,
-  logout,
-  removeAssignment,
-  setDone,
-} from "./api";
+import { FormEvent, useCallback, useEffect, useState } from "react";
+import { Assignment, Stats, createAssignment, getStats, hasToken, listAssignments, logFocus, logout } from "./api";
+import AssignmentCard from "./components/AssignmentCard";
+import AuthForm from "./components/AuthForm";
+import FocusTimer from "./components/FocusTimer";
+import TodayPlan from "./components/TodayPlan";
 
-function AuthForm({ onDone }: { onDone: () => void }) {
-  const [mode, setMode] = useState<"login" | "register">("login");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+function Dashboard({ onLogout }: { onLogout: () => void }) {
+  const [items, setItems] = useState<Assignment[] | null>(null);
+  const [stats, setStats] = useState<Stats | null>(null);
   const [error, setError] = useState("");
-
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    setError("");
-    try {
-      await authenticate(mode, email, password);
-      onDone();
-    } catch (err) {
-      setError((err as Error).message);
-    }
-  }
-
-  return (
-    <form className="card" onSubmit={submit}>
-      <h2>{mode === "login" ? "Log in" : "Create account"}</h2>
-      <input type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-      <input
-        type="password"
-        placeholder="Password (8+ characters)"
-        minLength={8}
-        value={password}
-        onChange={(e) => setPassword(e.target.value)}
-        required
-      />
-      {error && <p className="error">{error}</p>}
-      <button type="submit">{mode === "login" ? "Log in" : "Sign up"}</button>
-      <button type="button" className="link" onClick={() => setMode(mode === "login" ? "register" : "login")}>
-        {mode === "login" ? "Need an account? Sign up" : "Have an account? Log in"}
-      </button>
-    </form>
-  );
-}
-
-function Assignments({ onLogout }: { onLogout: () => void }) {
-  const [items, setItems] = useState<Assignment[]>([]);
   const [title, setTitle] = useState("");
   const [course, setCourse] = useState("");
   const [due, setDue] = useState("");
-  const [error, setError] = useState("");
+  const [timer, setTimer] = useState<{ label: string; assignmentId: number | null } | null>(null);
 
-  const reload = () =>
-    listAssignments()
-      .then(setItems)
-      .catch((err: Error) => {
-        setError(err.message);
-        if (!hasToken()) onLogout();
-      });
+  const reload = useCallback(async () => {
+    try {
+      const [list, s] = await Promise.all([listAssignments(), getStats()]);
+      setItems(list);
+      setStats(s);
+    } catch (err) {
+      setError((err as Error).message);
+      if (!hasToken()) onLogout();
+    }
+  }, [onLogout]);
 
   useEffect(() => {
     reload();
-  }, []);
+  }, [reload]);
+
+  const replace = (a: Assignment) => {
+    setItems((cur) => cur && cur.map((x) => (x.id === a.id ? a : x)));
+    getStats().then(setStats).catch(() => {});
+  };
 
   async function add(e: FormEvent) {
     e.preventDefault();
@@ -81,50 +48,84 @@ function Assignments({ onLogout }: { onLogout: () => void }) {
     }
   }
 
+  const open = (items ?? []).filter((a) => !a.done);
+  const finished = (items ?? []).filter((a) => a.done);
+
+  const card = (a: Assignment) => (
+    <AssignmentCard
+      key={a.id}
+      a={a}
+      onChange={replace}
+      onRemoved={reload}
+      onError={setError}
+      onStart={(label, assignmentId) => setTimer({ label, assignmentId })}
+    />
+  );
+
   return (
     <>
+      {stats && (
+        <div className="stats">
+          <div>
+            <b>{stats.streak}</b>
+            <span>day streak</span>
+          </div>
+          <div>
+            <b>{stats.today_minutes}</b>
+            <span>min focused today</span>
+          </div>
+          <div>
+            <b>{stats.steps_done}</b>
+            <span>steps done</span>
+          </div>
+        </div>
+      )}
+
+      <button className="big" onClick={() => setTimer({ label: "Whatever's most overdue", assignmentId: null })}>
+        I don't know where to start. Give me 10 minutes.
+      </button>
+
+      <TodayPlan items={items ?? []} onStart={(label, assignmentId) => setTimer({ label, assignmentId })} />
+
       <form className="card row" onSubmit={add}>
         <input placeholder="What's due?" value={title} onChange={(e) => setTitle(e.target.value)} required />
         <input placeholder="Course" value={course} onChange={(e) => setCourse(e.target.value)} />
-        <input type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} />
+        <input type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} aria-label="Due date" />
         <button type="submit">Add</button>
       </form>
       {error && <p className="error">{error}</p>}
-      <ul className="list">
-        {items.map((a) => (
-          <li key={a.id} className={a.done ? "done" : ""}>
-            <input
-              type="checkbox"
-              checked={a.done}
-              onChange={async (e) => {
-                await setDone(a.id, e.target.checked);
-                reload();
-              }}
-            />
-            <span className="grow">
-              <strong>{a.title}</strong>
-              {a.course && <em> · {a.course}</em>}
-              {a.due_at && <small> · due {new Date(a.due_at).toLocaleString()}</small>}
-            </span>
-            <button
-              className="link"
-              onClick={async () => {
-                await removeAssignment(a.id);
-                reload();
-              }}
-            >
-              Delete
-            </button>
-          </li>
-        ))}
-        {items.length === 0 && <li className="empty">Nothing due. Add your first assignment above.</li>}
-      </ul>
+
+      {items === null ? (
+        <p className="muted">Loading...</p>
+      ) : (
+        <>
+          <ul className="list">
+            {open.map(card)}
+            {open.length === 0 && <li className="empty">Nothing due. Add an assignment above.</li>}
+          </ul>
+          {finished.length > 0 && (
+            <>
+              <h3 className="muted">Finished</h3>
+              <ul className="list">{finished.map(card)}</ul>
+            </>
+          )}
+        </>
+      )}
+
+      {timer && (
+        <FocusTimer
+          label={timer.label}
+          onLog={(m) => logFocus(m, timer.assignmentId).then(reload).catch((e: Error) => setError(e.message))}
+          onClose={() => setTimer(null)}
+        />
+      )}
     </>
   );
 }
 
 export default function App() {
   const [authed, setAuthed] = useState(hasToken());
+  const handleLogout = useCallback(() => setAuthed(false), []);
 
   return (
     <main>
@@ -142,7 +143,7 @@ export default function App() {
           </button>
         )}
       </header>
-      {authed ? <Assignments onLogout={() => setAuthed(false)} /> : <AuthForm onDone={() => setAuthed(true)} />}
+      {authed ? <Dashboard onLogout={handleLogout} /> : <AuthForm onDone={() => setAuthed(true)} />}
     </main>
   );
 }
