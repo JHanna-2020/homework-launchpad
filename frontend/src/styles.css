@@ -190,7 +190,7 @@ input[type=checkbox]:checked {
   main { padding: 20px 14px 64px; }
   header h1 { font-size: 1rem; }
   header { gap: 4px; }
-  header button.link { padding: 6px 5px; font-size: .85rem; }
+  header button.link { padding: 6px 3px; font-size: .85rem; }
   .stats b { font-size: 1.7rem; }
   .stats div { padding: 12px; }
   .tagline { font-size: 1.6rem; }
