@@ -462,6 +462,8 @@ def get_settings(user: User = Depends(current_user)):
 
 @app.put("/settings", response_model=schemas.Settings)
 def put_settings(body: schemas.SettingsUpdate, user: User = Depends(current_user), db: Session = Depends(get_db)):
+    if "daily_minutes" in body.model_fields_set and body.daily_minutes is None:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "daily_minutes can't be null")
     if body.daily_minutes is not None:
         user.daily_minutes = body.daily_minutes
     if body.display_name is not None:

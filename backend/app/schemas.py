@@ -111,6 +111,10 @@ class AssignmentOut(BaseModel):
     steps: list[StepOut] = []
 
 
+_KEEP_FORMAT = "\u200c\u200d"
+_INVISIBLE_FILLERS = "\u2800\u3164\u115f\u1160\uffa0\u180e\u034f\u17b4\u17b5"
+
+
 class Settings(BaseModel):
     """What the settings screen shows. display_name is the name partners see."""
 
@@ -129,8 +133,15 @@ class SettingsUpdate(BaseModel):
     def _clean_name(cls, v: str | None) -> str | None:
         if v is None:
             return None
-        # Drop control and invisible format characters (zero-width space etc.), collapse spaces.
-        v = "".join(ch for ch in v if unicodedata.category(ch) not in ("Cc", "Cf") and ch not in "\u2800\u3164\u115f\u1160\uffa0")
+        # Drop control characters and invisible fillers, but keep ZWNJ/ZWJ (U+200C/D): real names
+        # (Persian, Indic scripts) and emoji sequences need them. Collapse runs of spaces.
+        v = "".join(
+            ch
+            for ch in v
+            if unicodedata.category(ch) != "Cc"
+            and (unicodedata.category(ch) != "Cf" or ch in _KEEP_FORMAT)
+            and ch not in _INVISIBLE_FILLERS
+        )
         v = " ".join(v.split())
         if v and not any(ch.isalnum() for ch in v):
             raise ValueError("Name needs at least one letter or number")

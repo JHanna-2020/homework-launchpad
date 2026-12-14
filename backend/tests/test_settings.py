@@ -68,3 +68,13 @@ def test_display_name_ignores_invisible_characters_and_measures_after_cleanup(cl
 def test_display_name_needs_a_letter_or_number(client, headers):
     assert client.put("/settings", json={"display_name": "!!!"}, headers=headers).status_code == 422
     assert client.put("/settings", json={"display_name": "\u3164"}, headers=headers).status_code == 200
+
+
+def test_zero_width_joiners_are_kept_but_other_invisibles_are_not(client, headers):
+    persian = "\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645"  # contains ZWNJ
+    assert client.put("/settings", json={"display_name": persian}, headers=headers).json()["display_name"] == persian
+    assert client.put("/settings", json={"display_name": "Al\u200bex"}, headers=headers).json()["display_name"] == "Alex"
+
+
+def test_null_budget_is_rejected(client, headers):
+    assert client.put("/settings", json={"daily_minutes": None}, headers=headers).status_code == 422
