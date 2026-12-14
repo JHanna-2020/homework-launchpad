@@ -12,8 +12,8 @@ from .breakdown import KINDS, break_down
 from .db import get_db
 from .models import Assignment, FocusSession, Step, StuckEvent, User
 from .planning import local_today, plan_dates, streak, to_local_date
-from .stuck import rescue, summarize
 from .reality import DEFAULT_DAILY_MINUTES, assess, calibration_factor, estimate_for
+from .stuck import rescue, summarize
 
 app = FastAPI(title="Homework Launchpad")
 
@@ -105,6 +105,7 @@ def update_assignment(
 def delete_assignment(assignment_id: int, user: User = Depends(current_user), db: Session = Depends(get_db)):
     a = _owned(db, user, assignment_id)
     db.query(FocusSession).filter(FocusSession.assignment_id == a.id).update({"assignment_id": None})
+    db.query(StuckEvent).filter(StuckEvent.assignment_id == a.id).update({"assignment_id": None})
     db.delete(a)
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

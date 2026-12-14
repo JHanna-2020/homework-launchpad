@@ -35,7 +35,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
 
   const reload = useCallback(async () => {
     try {
-      const [list, s, r, st] = await Promise.all([listAssignments(), getStats(), getReality(DAILY_MINUTES), getStuckInsights()]);
+      const [list, s, r, st] = await Promise.all([listAssignments(), getStats(), getReality(DAILY_MINUTES), getStuckInsights().catch(() => null)]);
       setStuckData(st);
       setItems(list);
       setStats(s);
@@ -52,7 +52,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
 
   const replace = (a: Assignment) => {
     setItems((cur) => cur && cur.map((x) => (x.id === a.id ? a : x)));
-    Promise.all([getStats(), getReality(DAILY_MINUTES), getStuckInsights()])
+    Promise.all([getStats(), getReality(DAILY_MINUTES), getStuckInsights().catch(() => null)])
       .then(([s, r, st]) => {
         setStats(s);
         setReality(r);

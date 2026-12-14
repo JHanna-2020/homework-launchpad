@@ -6,6 +6,7 @@ simply depleted), so each reason here gets a different, concrete response. Rule-
 free to run, like the rest of the app.
 """
 
+import re
 from collections import Counter
 from dataclasses import dataclass
 
@@ -33,20 +34,30 @@ def _short(text: str, limit: int = 90) -> str:
     return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
 
 
+_PIECE = re.compile(r"^(first half of|second half of|finish): ", re.I)
+
+
+def _base(text: str) -> str:
+    """Drop 'First half of:' style prefixes so repeated splits don't nest."""
+    while _PIECE.match(text):
+        text = _PIECE.sub("", text, count=1)
+    return text
+
+
 def rescue(reason: str, text: str, estimate: int) -> Rescue:
     """What to do about a stuck step. Raises ValueError for an unknown reason."""
     t = _short(text)
     if reason == "too_big":
-        rest = max(estimate - 5, 5)
-        first = max(rest // 2, 5)
+        t = _base(t)
+        opener = (f"Just 5 minutes: begin \"{t}\" and stop when the timer ends", min(5, estimate))
+        if estimate < 20:
+            parts = [opener] if estimate <= 5 else [opener, (f"Finish: {t}", estimate - 5)]
+        else:
+            rest = estimate - 5
+            parts = [opener, (f"First half of: {t}", rest // 2), (f"Second half of: {t}", rest - rest // 2)]
         return Rescue(
-            reason, True,
-            [
-                (f"Just 5 minutes: begin \"{t}\" and stop when the timer ends", 5),
-                (f"First half of: {t}", first),
-                (f"Second half of: {t}", max(rest - first, 5)),
-            ],
-            "Split it into three smaller pieces. The first is only 5 minutes, and you're allowed to stop after it.",
+            reason, True, parts,
+            "Split it into smaller pieces. The first is only 5 minutes, and you're allowed to stop after it.",
         )
     if reason == "unclear":
         return Rescue(

@@ -59,7 +59,7 @@ CI runs both on every pull request.
 
 ## How stuck rescue works
 
-`POST /steps/{id}/stuck` logs a `StuckEvent`, replaces or precedes the step with the rescue steps for that reason, and re-plans the schedule. `GET /stuck/insights` returns counts per reason and a tip for the most common one (needs 3+ events). Reasons come from the research on procrastination as a response to how a task feels, such as [this review of procrastination apps](https://pmc.ncbi.nlm.nih.gov/articles/PMC11888082), which found apps lean on planning and monitoring while cognitive and supportive techniques are underused.
+`POST /steps/{id}/stuck` logs a `StuckEvent`, replaces or precedes the step with the rescue steps for that reason, and re-plans the schedule. `GET /stuck/insights` returns counts per reason and a tip for the most common one (needs 3+ events). The five reasons are the app's own heuristic, not a validated scale. The idea comes from [a review of procrastination apps](https://pmc.ncbi.nlm.nih.gov/articles/PMC11888082), which found they lean on planning and monitoring while techniques that address how a task feels are underused.
 
 ## Notes on design choices
 

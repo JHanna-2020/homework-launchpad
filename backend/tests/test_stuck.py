@@ -18,6 +18,27 @@ def test_too_big_splits_and_replaces():
     assert sum(m for _, m in fix.new_steps) >= 45 - 5
 
 
+@pytest.mark.parametrize("est", [1, 5, 10, 19, 20, 45, 120])
+def test_too_big_never_adds_time(est):
+    fix = rescue("too_big", "Draft the body", est)
+    assert sum(m for _, m in fix.new_steps) <= max(est, 1) and all(m >= 1 for _, m in fix.new_steps)
+
+
+def test_repeated_split_does_not_nest():
+    once = rescue("too_big", "Draft the body", 45).new_steps[1][0]
+    again = rescue("too_big", once, 20).new_steps
+    assert all(t.count("First half of") == 0 or t.startswith("First half of: Draft") for t, _ in again)
+    assert "First half of: First half of" not in " ".join(t for t, _ in again)
+
+
+def test_deleting_assignment_with_stuck_events(client, headers):
+    aid = make(client, headers)
+    sid = client.post(f"/assignments/{aid}/breakdown", headers=headers).json()["steps"][0]["id"]
+    client.post(f"/steps/{sid}/stuck", json={"reason": "tired"}, headers=headers)
+    assert client.delete(f"/assignments/{aid}", headers=headers).status_code == 204
+    assert client.get("/stuck/insights", headers=headers).json()["total"] == 1
+
+
 def test_long_step_text_is_shortened():
     fix = rescue("dreading", "x" * 290, 25)
     assert len(fix.new_steps[0][0]) <= 300
