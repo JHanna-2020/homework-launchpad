@@ -1,5 +1,5 @@
 import os
-from datetime import date
+from datetime import date, datetime, timezone
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Response, status
 from fastapi.middleware.cors import CORSMiddleware
@@ -58,6 +58,11 @@ def login(body: schemas.Credentials, db: Session = Depends(get_db)):
 
 
 # ---------- assignments ----------
+
+
+def _aware(dt: datetime) -> datetime:
+    """SQLite hands back naive datetimes; everything is stored as UTC."""
+    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
 
 
 def _owned(db: Session, user: User, assignment_id: int) -> Assignment:
@@ -331,7 +336,8 @@ def reality(
             continue
         remaining = sum(remaining_minutes(s.estimate_minutes, s.actual_minutes) for s in a.steps if not s.done)
         due = to_local_date(a.due_at, tz_offset) if a.due_at else None
-        r = assess(remaining, factor, today, due, daily_minutes)
+        passed = a.due_at is not None and _aware(a.due_at) < datetime.now(timezone.utc)
+        r = assess(remaining, factor, today, due, daily_minutes, passed)
         out[a.id] = schemas.RealityOut(**r.__dict__)
     return schemas.RealityReport(estimate_factor=factor, calibration_samples=samples, daily_minutes=daily_minutes, assignments=out)
 

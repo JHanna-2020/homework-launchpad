@@ -69,6 +69,9 @@ def test_breakdown_detects_computer_engineering_coursework():
         "Chapter 5 reading quiz": "reading",
         "Data structures midterm": "exam",
         "Linux post-install lab": "coding",
+        "Write a paper on test anxiety": "writing",
+        "Post-lab discussion post": "discussion",
+        "Final essay on Bill Gates": "writing",
         "Something unusual": "default",
     }
     for title, kind in cases.items():

@@ -60,13 +60,16 @@ def _fmt(minutes: int) -> str:
     return f"{h}h {m:02d}m" if h else f"{m}m"
 
 
-def assess(remaining: int, factor: float, today: date, due: date | None, daily_minutes: int) -> Reality:
+def assess(
+    remaining: int, factor: float, today: date, due: date | None, daily_minutes: int, due_passed: bool = False
+) -> Reality:
+    """`due_passed` is True when the exact due time (not just the date) is already behind us."""
     adjusted = math.ceil(remaining * factor)
     if remaining == 0:
         return Reality("done", 0, 0, 0, None, "Every step is finished.")
     if due is None:
         return Reality("no_due_date", remaining, adjusted, 0, None, f"About {_fmt(adjusted)} of work left. Add a due date to check it against your time.")
-    if due < today:
+    if due < today or due_passed:
         return Reality("overdue", remaining, adjusted, 0, None, f"Past due, with about {_fmt(adjusted)} left. Start now, and consider emailing your instructor.")
 
     last_work_day = max(today, due - timedelta(days=1))
