@@ -34,13 +34,6 @@ def test_cannot_commit_to_finished_or_foreign_steps(client, headers):
     assert client.get("/commitment", headers=h2).json() is None
 
 
-def test_unkept_commitment_counts_as_made_only(client, headers):
-    _, steps = setup(client, headers)
-    client.put("/commitment", json={"step_id": steps[0]["id"]}, headers=headers)
-    stats = client.get("/stats", headers=headers).json()
-    assert (stats["commitments_made"], stats["commitments_kept"]) == (1, 0)
-
-
 def test_deleting_a_committed_step_or_assignment_works(client, headers):
     aid, steps = setup(client, headers)
     client.put("/commitment", json={"step_id": steps[0]["id"]}, headers=headers)
@@ -49,3 +42,60 @@ def test_deleting_a_committed_step_or_assignment_works(client, headers):
     client.put("/commitment", json={"step_id": steps[1]["id"]}, headers=headers)
     assert client.delete(f"/assignments/{aid}", headers=headers).status_code == 204
     assert client.get("/commitment", headers=headers).json() is None
+
+
+from datetime import date
+from types import SimpleNamespace
+
+from app.commitments import is_kept, tally
+
+D = date(2026, 12, 10)
+TODAY = date(2026, 12, 14)
+
+
+def promise(day, done, completed_on=None, has_step=True):
+    step = SimpleNamespace(done=done, completed_on=completed_on) if has_step else None
+    return SimpleNamespace(day=day, step=step)
+
+
+def test_kept_means_finished_on_the_promised_day():
+    assert is_kept(promise(D, True, D))
+    assert not is_kept(promise(D, True, date(2026, 12, 12)))  # finished days later
+    assert not is_kept(promise(D, False))
+    assert not is_kept(promise(D, False, has_step=False))  # step deleted
+
+
+def test_tally_ignores_todays_open_promise_but_counts_past_misses():
+    promises = [
+        promise(D, True, D),  # kept
+        promise(date(2026, 12, 11), False),  # missed
+        promise(date(2026, 12, 12), True, TODAY),  # finished late: made, not kept
+        promise(TODAY, False),  # still open today: not counted
+    ]
+    assert tally(promises, TODAY) == (3, 1)
+    assert tally([promise(TODAY, True, TODAY)], TODAY) == (1, 1)  # today's kept one counts
+
+
+def test_cannot_swap_after_keeping_todays_promise(client, headers):
+    aid, steps = setup(client, headers)
+    client.put("/commitment", json={"step_id": steps[0]["id"]}, headers=headers)
+    client.patch(f"/steps/{steps[0]['id']}", json={"done": True}, headers=headers)
+    r = client.put("/commitment", json={"step_id": steps[1]["id"]}, headers=headers)
+    assert r.status_code == 409
+    assert client.get("/commitment", headers=headers).json()["done"] is True
+
+
+def test_todays_open_promise_is_not_counted_as_failed(client, headers):
+    _, steps = setup(client, headers)
+    client.put("/commitment", json={"step_id": steps[0]["id"]}, headers=headers)
+    stats = client.get("/stats", headers=headers).json()
+    assert (stats["commitments_made"], stats["commitments_kept"]) == (0, 0)
+
+
+def test_deleting_a_step_keeps_the_promise_row_and_allows_repicking(client, headers):
+    _, steps = setup(client, headers)
+    client.put("/commitment", json={"step_id": steps[0]["id"]}, headers=headers)
+    client.delete(f"/steps/{steps[0]['id']}", headers=headers)
+    assert client.get("/commitment", headers=headers).json() is None
+    out = client.put("/commitment", json={"step_id": steps[1]["id"]}, headers=headers)
+    assert out.status_code == 200 and out.json()["step_id"] == steps[1]["id"]

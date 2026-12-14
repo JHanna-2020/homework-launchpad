@@ -57,6 +57,15 @@ function Dashboard({ onLogout, showSettings, onCloseSettings }: { onLogout: () =
     reload();
   }, [reload]);
 
+  // Coming back to the tab (e.g. after midnight) refreshes "today" and today's plan.
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === "visible") reload();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [reload]);
+
 
   const replace = (a: Assignment) => {
     setItems((cur) => cur && cur.map((x) => (x.id === a.id ? a : x)));
